@@ -1,0 +1,315 @@
+import { loadMapDataset } from './services/dataLoader.js';
+import {
+  getMapProgress,
+  markExplored,
+  toggleFavorite,
+  recordQuizResult,
+  resetMapProgress,
+} from './services/storage.js';
+import { renderHomeView } from './components/HomeView.js';
+import { createMapCanvas } from './components/MapCanvas.js';
+import { renderInfoPanel } from './components/InfoPanel.js';
+import { mountQuizView } from './components/QuizView.js';
+
+const DEFAULT_MAP_ID = 'venezuela';
+
+/**
+ * Escape text safely for HTML insertion.
+ * @param {string} value
+ */
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+const appRoot = document.getElementById('app');
+
+const state = {
+  mapId: DEFAULT_MAP_ID,
+  view: 'home', // 'home' | 'explorer'
+  dataset: null,
+  progress: getMapProgress(DEFAULT_MAP_ID),
+  selectedId: null,
+  activeRegionId: 'all',
+  searchQuery: '',
+  panelTab: 'card',
+  isSheetExpanded: false,
+};
+
+let explorerRefs = null;
+
+function renderLoading() {
+  appRoot.innerHTML = `
+    <div class="status-screen">
+      <div class="status-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Cargando atlas geográfico...</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderError(message) {
+  appRoot.innerHTML = `
+    <div class="status-screen">
+      <div class="status-card status-card--error">
+        <h1>No se pudo iniciar el atlas</h1>
+        <p>${escapeHtml(message)}</p>
+        <button type="button" class="btn btn--primary" data-action="retry-load">Reintentar</button>
+      </div>
+    </div>
+  `;
+  appRoot.querySelector('[data-action="retry-load"]')?.addEventListener('click', bootstrap);
+}
+
+function renderHome() {
+  explorerRefs = null;
+  state.view = 'home';
+  document.body.classList.remove('is-explorer-mode');
+  renderHomeView(appRoot, {
+    dataset: state.dataset,
+    progress: state.progress,
+    onOpenExplorer: (resumeEntityId) => {
+      openExplorer(resumeEntityId);
+    },
+    onOpenQuiz: () => {
+      openQuiz();
+    },
+    onResetProgress: () => {
+      state.progress = resetMapProgress(state.mapId);
+      state.selectedId = null;
+      renderHome();
+    },
+  });
+}
+
+function openQuiz() {
+  explorerRefs = null;
+  state.view = 'quiz';
+  document.body.classList.remove('is-explorer-mode');
+  mountQuizView(appRoot, {
+    dataset: state.dataset,
+    progress: state.progress,
+    onGoHome: () => {
+      renderHome();
+    },
+    onOpenExplorer: (entityId) => {
+      openExplorer(entityId);
+    },
+    onCompleteQuiz: (result) => {
+      state.progress = recordQuizResult(state.mapId, result);
+      return state.progress;
+    },
+  });
+}
+
+function openExplorer(initialEntityId = null) {
+  state.view = 'explorer';
+  state.activeRegionId = 'all';
+  state.searchQuery = '';
+
+  if (initialEntityId && state.dataset.entityById.has(initialEntityId)) {
+    state.selectedId = initialEntityId;
+    state.progress = markExplored(state.mapId, initialEntityId);
+    state.panelTab = 'card';
+    state.isSheetExpanded = true;
+  } else {
+    state.selectedId = null;
+    state.panelTab = 'list';
+    state.isSheetExpanded = false;
+  }
+
+  mountExplorerShell();
+  syncExplorer();
+}
+
+function mountExplorerShell() {
+  document.body.classList.add('is-explorer-mode');
+
+  const regionOptions = state.dataset.regions
+    .map((region) => {
+      const count = (state.dataset.entitiesByRegion.get(region.id) || []).length;
+      return `<option value="${escapeHtml(region.id)}">${escapeHtml(region.name)} (${count})</option>`;
+    })
+    .join('');
+
+  appRoot.innerHTML = `
+    <div class="explorer-shell">
+      <header class="explorer-header">
+        <div class="explorer-header__left">
+          <button type="button" class="btn btn--ghost btn--sm back-btn" data-action="go-home">
+            <span aria-hidden="true">←</span>
+            <span>Inicio</span>
+          </button>
+          <div class="explorer-title-group">
+            <h1 class="explorer-title">Venezuela</h1>
+            <span class="explorer-subtitle">Modo Explorador</span>
+          </div>
+        </div>
+
+        <div class="explorer-header__controls">
+          <div class="region-select-wrap">
+            <label class="sr-only" for="region-filter-select">Filtrar por región</label>
+            <select id="region-filter-select" class="region-select">
+              <option value="all">Todas las regiones (${state.dataset.entities.length})</option>
+              ${regionOptions}
+            </select>
+          </div>
+
+          <div class="progress-chip" aria-live="polite" title="Territorios explorados en este navegador">
+            <span class="progress-chip__dot" aria-hidden="true"></span>
+            <span data-progress-counter>0 / ${state.dataset.entities.length}</span>
+          </div>
+
+          <button type="button" class="btn btn--secondary btn--sm header-quiz-btn" data-action="go-quiz">
+            <span>🎯</span>
+            <span class="header-quiz-btn__label">Quizes</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="explorer-body">
+        <section class="map-pane" aria-label="Mapa SVG interactivo de Venezuela"></section>
+        <aside class="info-panel" aria-label="Ficha geográfica del territorio"></aside>
+      </main>
+    </div>
+  `;
+
+  const mapPane = appRoot.querySelector('.map-pane');
+  const infoPanel = appRoot.querySelector('.info-panel');
+  const regionSelect = appRoot.querySelector('#region-filter-select');
+  const progressCounter = appRoot.querySelector('[data-progress-counter]');
+
+  appRoot.querySelector('[data-action="go-home"]').addEventListener('click', () => {
+    renderHome();
+  });
+
+  appRoot.querySelector('[data-action="go-quiz"]').addEventListener('click', () => {
+    openQuiz();
+  });
+
+  regionSelect.addEventListener('change', (e) => {
+    handleFilterRegion(e.target.value);
+  });
+
+  const mapController = createMapCanvas(mapPane, {
+    dataset: state.dataset,
+    onSelectEntity: (entityId) => handleSelectEntity(entityId),
+    onFilterRegion: (regionId) => handleFilterRegion(regionId),
+  });
+
+  explorerRefs = {
+    mapController,
+    infoPanel,
+    regionSelect,
+    progressCounter,
+  };
+}
+
+function handleSelectEntity(entityId) {
+  if (!state.dataset.entityById.has(entityId)) return;
+  state.selectedId = entityId;
+  state.progress = markExplored(state.mapId, entityId);
+  state.panelTab = 'card';
+  state.isSheetExpanded = true;
+  syncExplorer();
+}
+
+function handleFilterRegion(regionId) {
+  state.activeRegionId = regionId || 'all';
+  if (state.selectedId && state.activeRegionId !== 'all') {
+    const selected = state.dataset.entityById.get(state.selectedId);
+    if (selected && selected.regionId !== state.activeRegionId) {
+      state.selectedId = null;
+      state.panelTab = 'list';
+    }
+  }
+  syncExplorer();
+}
+
+function syncExplorer() {
+  if (!explorerRefs || state.view !== 'explorer') return;
+
+  const { mapController, infoPanel, regionSelect, progressCounter } = explorerRefs;
+
+  regionSelect.value = state.activeRegionId;
+  const exploredCount = state.progress.exploredIds.filter((id) =>
+    state.dataset.entityById.has(id)
+  ).length;
+  progressCounter.textContent = `${exploredCount} / ${state.dataset.entities.length}`;
+
+  mapController.update({
+    selectedId: state.selectedId,
+    exploredIds: state.progress.exploredIds,
+    favorites: state.progress.favorites,
+    activeRegionId: state.activeRegionId,
+  });
+
+  renderInfoPanel(infoPanel, {
+    dataset: state.dataset,
+    selectedId: state.selectedId,
+    exploredIds: state.progress.exploredIds,
+    favorites: state.progress.favorites,
+    activeRegionId: state.activeRegionId,
+    searchQuery: state.searchQuery,
+    panelTab: state.panelTab,
+    isSheetExpanded: state.isSheetExpanded,
+    onSelectEntity: (entityId) => handleSelectEntity(entityId),
+    onToggleFavorite: (entityId) => {
+      state.progress = toggleFavorite(state.mapId, entityId);
+      syncExplorer();
+    },
+    onFocusEntity: (entityId) => {
+      mapController.focusEntity(entityId);
+      // On mobile, minimize sheet slightly or keep it visible? Collapse on mobile so user sees zoomed state clearly!
+      if (window.innerWidth < 1024) {
+        state.isSheetExpanded = false;
+        syncExplorer();
+      }
+    },
+    onSearchChange: (query) => {
+      state.searchQuery = query;
+      state.panelTab = 'list';
+      syncExplorer();
+    },
+    onTabChange: (tab) => {
+      state.panelTab = tab;
+      syncExplorer();
+    },
+    onToggleSheet: (expanded) => {
+      state.isSheetExpanded = expanded;
+      syncExplorer();
+    },
+  });
+}
+
+function registerOfflineServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const isSecureOrLocal =
+    window.location.protocol === 'https:' ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1';
+  if (!isSecureOrLocal) return;
+
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+    // Ignorar silenciosamente si el entorno o navegador restringe Service Workers
+  });
+}
+
+async function bootstrap() {
+  registerOfflineServiceWorker();
+  renderLoading();
+  try {
+    state.dataset = await loadMapDataset(state.mapId);
+    state.progress = getMapProgress(state.mapId);
+    renderHome();
+  } catch (err) {
+    renderError(err instanceof Error ? err.message : 'Error inesperado al cargar los datos.');
+  }
+}
+
+bootstrap();
