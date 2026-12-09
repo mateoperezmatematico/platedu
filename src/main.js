@@ -67,6 +67,7 @@ function renderError(message) {
 }
 
 function renderHome() {
+  explorerRefs?.mapController?.destroy?.();
   explorerRefs = null;
   state.view = 'home';
   document.body.classList.remove('is-explorer-mode');
@@ -88,6 +89,7 @@ function renderHome() {
 }
 
 function openQuiz() {
+  explorerRefs?.mapController?.destroy?.();
   explorerRefs = null;
   state.view = 'quiz';
   document.body.classList.remove('is-explorer-mode');
@@ -108,6 +110,8 @@ function openQuiz() {
 }
 
 function openExplorer(initialEntityId = null) {
+  explorerRefs?.mapController?.destroy?.();
+  explorerRefs = null;
   state.view = 'explorer';
   state.activeRegionId = 'all';
   state.searchQuery = '';

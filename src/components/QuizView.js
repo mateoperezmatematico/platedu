@@ -283,6 +283,11 @@ export function mountQuizView(
   let history = [];
   let mapController = null;
 
+  function clearMapController() {
+    mapController?.destroy?.();
+    mapController = null;
+  }
+
   function startQuiz(modeId) {
     activeMode = modeId;
     questions = buildQuestions(dataset, modeId);
@@ -294,7 +299,7 @@ export function mountQuizView(
     streak = 0;
     bestStreak = 0;
     history = [];
-    mapController = null;
+    clearMapController();
     stage = 'playing';
     render();
   }
@@ -334,7 +339,7 @@ export function mountQuizView(
   function goNextQuestion() {
     if (currentIdx + 1 >= questions.length) {
       stage = 'results';
-      mapController = null;
+      clearMapController();
       latestProgress = onCompleteQuiz({
         mode: activeMode,
         correct: correctCount,
@@ -389,11 +394,17 @@ export function mountQuizView(
   }
 
   function bindHeaderNav() {
-    container.querySelector('[data-nav="home"]')?.addEventListener('click', onGoHome);
-    container.querySelector('[data-nav="explorer"]')?.addEventListener('click', () => onOpenExplorer(null));
+    container.querySelector('[data-nav="home"]')?.addEventListener('click', () => {
+      clearMapController();
+      onGoHome();
+    });
+    container.querySelector('[data-nav="explorer"]')?.addEventListener('click', () => {
+      clearMapController();
+      onOpenExplorer(null);
+    });
     container.querySelector('[data-nav="lobby"]')?.addEventListener('click', () => {
       stage = 'lobby';
-      mapController = null;
+      clearMapController();
       render();
     });
   }
@@ -615,6 +626,7 @@ export function mountQuizView(
                         class="quiz-flag-img"
                         src="${escapeHtml(q.target.coatOfArms.url)}"
                         alt="${q.kind === 'coats' ? 'Escudo de armas por identificar' : escapeHtml(q.target.coatOfArms.alt)}"
+                        decoding="async"
                       />
                     </div>`
                   : q.showFlag && q.target.flag?.url
@@ -623,6 +635,7 @@ export function mountQuizView(
                         class="quiz-flag-img"
                         src="${escapeHtml(q.target.flag.url)}"
                         alt="${q.kind === 'flags' ? 'Bandera por identificar' : escapeHtml(q.target.flag.alt)}"
+                        decoding="async"
                       />
                     </div>`
                   : ''
@@ -697,7 +710,7 @@ export function mountQuizView(
             <span class="quiz-review-item__mark" aria-hidden="true">${correct ? '✓' : '✕'}</span>
             ${
               entity.flag?.url
-                ? `<img class="entity-list__flag" src="${escapeHtml(entity.flag.url)}" alt="" loading="lazy" />`
+                ? `<img class="entity-list__flag" src="${escapeHtml(entity.flag.url)}" alt="" loading="lazy" decoding="async" />`
                 : ''
             }
             <div class="quiz-review-item__text">

@@ -67,7 +67,7 @@ function renderCountryOverview(overview) {
       (sym, idx) => `
         <figure class="country-symbol-card">
           <div class="country-symbol-card__frame ${idx === 1 ? 'country-symbol-card__frame--coat' : ''}">
-            <img src="${escapeHtml(sym.url)}" alt="${escapeHtml(sym.alt)}" loading="lazy" />
+            <img src="${escapeHtml(sym.url)}" alt="${escapeHtml(sym.alt)}" loading="lazy" decoding="async" />
           </div>
           <figcaption class="country-symbol-card__caption">
             <strong>${idx === 0 ? 'Bandera Nacional' : 'Escudo Nacional'}</strong>

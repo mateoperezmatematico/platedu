@@ -142,7 +142,7 @@ export function renderInfoPanel(container, state) {
               selectedEntity.flag?.url
                 ? `<img class="sheet-bar__flag" src="${escapeHtml(selectedEntity.flag.url)}" alt="${escapeHtml(
                     selectedEntity.flag.alt || `Bandera de ${selectedEntity.name}`
-                  )}" />`
+                  )}" decoding="async" />`
                 : `<span class="region-dot" style="background:${escapeHtml(selectedRegion?.color || '#0f4c81')}"></span>`
             }
             <div class="sheet-bar__text">
@@ -221,6 +221,7 @@ export function renderInfoPanel(container, state) {
                           src="${escapeHtml(selectedEntity.flag.url)}"
                           alt="${escapeHtml(selectedEntity.flag.alt || `Bandera de ${selectedEntity.name}`)}"
                           loading="lazy"
+                          decoding="async"
                         />
                       </div>`
                     : ''
@@ -233,6 +234,7 @@ export function renderInfoPanel(container, state) {
                           src="${escapeHtml(selectedEntity.coatOfArms.url)}"
                           alt="${escapeHtml(selectedEntity.coatOfArms.alt || `Escudo de ${selectedEntity.name}`)}"
                           loading="lazy"
+                          decoding="async"
                         />
                       </div>`
                     : ''
@@ -417,12 +419,12 @@ export function renderInfoPanel(container, state) {
                       >
                         ${
                           entity.flag?.url
-                            ? `<img class="entity-list__flag" src="${escapeHtml(entity.flag.url)}" alt="" loading="lazy" />`
+                            ? `<img class="entity-list__flag" src="${escapeHtml(entity.flag.url)}" alt="" loading="lazy" decoding="async" />`
                             : ''
                         }
                         ${
                           entity.coatOfArms?.url
-                            ? `<img class="entity-list__coat" src="${escapeHtml(entity.coatOfArms.url)}" alt="" loading="lazy" />`
+                            ? `<img class="entity-list__coat" src="${escapeHtml(entity.coatOfArms.url)}" alt="" loading="lazy" decoding="async" />`
                             : ''
                         }
                         <span class="region-dot" style="background:${escapeHtml(region?.color || '#0f4c81')}"></span>

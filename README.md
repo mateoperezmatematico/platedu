@@ -18,7 +18,8 @@ Plataforma web educativa e interactiva de geografía enfocada en Venezuela, cons
 - `src/components/`: `HomeView.js`, `MapCanvas.js`, `InfoPanel.js`, `QuizView.js`.
 - `src/services/`: `dataLoader.js` y `storage.js`.
 - `src/data/`: `venezuela.json` y `venezuela.data.js`.
-- `src/assets/`: banderas (`flags/venezuela/`) y escudos (`coats/venezuela/`).
+- `src/assets/`: fuentes editables `.svg` y versiones optimizadas `.webp` de banderas (`flags/venezuela/`) y escudos (`coats/venezuela/`).
+- `scripts/svg-to-webp.mjs`: script para regenerar los `.webp` desde los `.svg` sin borrar los originales.
 - `serve.py` / `iniciar-servidor.bat`: servidor HTTP/1.1 multi-interfaz con `gzip`.
 
 ## Cómo ejecutarlo localmente
@@ -30,6 +31,14 @@ py serve.py
 ```
 
 O haciendo doble clic en `iniciar-servidor.bat` en Windows, y abriendo `http://127.0.0.1:4173/` o `http://localhost:4173/`.
+
+### Regenerar imágenes `.webp` después de editar un `.svg`
+
+Los `.svg` se conservan íntegros como archivos fuente editables; si modificas algún `.svg`, regenera los `.webp` con:
+
+```bash
+npx --yes --package=sharp node scripts/svg-to-webp.mjs
+```
 
 ### Con Vite (opcional)
 

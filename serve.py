@@ -81,6 +81,7 @@ class PlateduHandler(SimpleHTTPRequestHandler):
         ".mjs": "application/javascript; charset=utf-8",
         ".json": "application/json; charset=utf-8",
         ".svg": "image/svg+xml; charset=utf-8",
+        ".webp": "image/webp",
         ".png": "image/png",
         ".ico": "image/x-icon",
     }
@@ -93,7 +94,11 @@ class PlateduHandler(SimpleHTTPRequestHandler):
             pass
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-cache")
+        req_path = urllib.parse.urlsplit(self.path).path.lower()
+        if req_path.endswith((".webp", ".png", ".ico")):
+            self.send_header("Cache-Control", "public, max-age=86400")
+        else:
+            self.send_header("Cache-Control", "no-cache")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Vary", "Accept-Encoding")
         super().end_headers()

@@ -290,17 +290,26 @@ export function createMapCanvas(
   let dragPointerId = null;
   let dragStartClient = null;
   let dragStartBox = null;
+  let dragStartSvgRect = null;
   let suppressNextClick = false;
+  let cachedStageRect = null;
+  let hoveredEntityId = null;
+  let hoveredExplored = false;
+
+  function handleResize() {
+    cachedStageRect = null;
+  }
 
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     dragPointerId = e.pointerId;
     dragStartClient = { x: e.clientX, y: e.clientY };
     dragStartBox = { ...viewBox };
+    dragStartSvgRect = svg.getBoundingClientRect();
     suppressNextClick = false;
   });
 
-  window.addEventListener('pointermove', (e) => {
+  function handleWindowPointerMove(e) {
     if (dragPointerId !== e.pointerId || !dragStartClient || !dragStartBox) return;
 
     const dxPx = e.clientX - dragStartClient.x;
@@ -309,11 +318,12 @@ export function createMapCanvas(
     if (!suppressNextClick && Math.hypot(dxPx, dyPx) > 6) {
       suppressNextClick = true;
       svg.classList.add('is-dragging');
+      hoveredEntityId = null;
       tooltipEl.hidden = true;
     }
 
     if (suppressNextClick) {
-      const rect = svg.getBoundingClientRect();
+      const rect = dragStartSvgRect || svg.getBoundingClientRect();
       const pxPerUnit = Math.min(rect.width / dragStartBox.w, rect.height / dragStartBox.h);
       if (pxPerUnit > 0) {
         viewBox = clampViewBox({
@@ -325,13 +335,14 @@ export function createMapCanvas(
         applyViewBox();
       }
     }
-  });
+  }
 
   function endDrag(e) {
     if (dragPointerId !== e.pointerId) return;
     dragPointerId = null;
     dragStartClient = null;
     dragStartBox = null;
+    dragStartSvgRect = null;
     svg.classList.remove('is-dragging');
     if (suppressNextClick) {
       window.setTimeout(() => {
@@ -340,8 +351,10 @@ export function createMapCanvas(
     }
   }
 
+  window.addEventListener('pointermove', handleWindowPointerMove);
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', handleResize);
 
   // Wheel zoom centered at pointer
   svg.addEventListener(
@@ -380,42 +393,54 @@ export function createMapCanvas(
   });
 
   // Hover tooltip on desktop mouse (disabled in quiz-locate mode to avoid spoilers)
+  featuresGroup.addEventListener('pointerenter', () => {
+    cachedStageRect = stageEl.getBoundingClientRect();
+  });
+
   featuresGroup.addEventListener('pointermove', (e) => {
     if (isQuizLocate || e.pointerType !== 'mouse' || suppressNextClick) {
+      hoveredEntityId = null;
       tooltipEl.hidden = true;
       return;
     }
     const target = e.target.closest('[data-entity-id]');
     if (!target) {
+      hoveredEntityId = null;
       tooltipEl.hidden = true;
       return;
     }
-    const entity = dataset.entityById.get(target.getAttribute('data-entity-id'));
+    const entityId = target.getAttribute('data-entity-id');
+    const entity = dataset.entityById.get(entityId);
     if (!entity) return;
 
     const isExplored = currentState.exploredSet.has(entity.id);
-    const region = dataset.regionById.get(entity.regionId);
-    tooltipEl.innerHTML = `
-      <div class="map-tooltip__title">
-        ${
-          entity.flag?.url
-            ? `<img class="map-tooltip__flag" src="${escapeHtml(entity.flag.url)}" alt="" />`
-            : `<span class="region-dot" style="background:${escapeHtml(region?.color || '#0f4c81')}"></span>`
-        }
-        <strong>${escapeHtml(entity.name)}</strong>
-      </div>
-      <div class="map-tooltip__meta">Capital: ${escapeHtml(entity.capital)}</div>
-      <div class="map-tooltip__region">${escapeHtml(entity.regionName)}${isExplored ? ' · ✓ Explorado' : ''}</div>
-    `;
+    if (entity.id !== hoveredEntityId || isExplored !== hoveredExplored) {
+      hoveredEntityId = entity.id;
+      hoveredExplored = isExplored;
+      const region = dataset.regionById.get(entity.regionId);
+      tooltipEl.innerHTML = `
+        <div class="map-tooltip__title">
+          ${
+            entity.flag?.url
+              ? `<img class="map-tooltip__flag" src="${escapeHtml(entity.flag.url)}" alt="" decoding="async" />`
+              : `<span class="region-dot" style="background:${escapeHtml(region?.color || '#0f4c81')}"></span>`
+          }
+          <strong>${escapeHtml(entity.name)}</strong>
+        </div>
+        <div class="map-tooltip__meta">Capital: ${escapeHtml(entity.capital)}</div>
+        <div class="map-tooltip__region">${escapeHtml(entity.regionName)}${isExplored ? ' · ✓ Explorado' : ''}</div>
+      `;
+    }
 
-    const stageRect = stageEl.getBoundingClientRect();
+    const stageRect = cachedStageRect || (cachedStageRect = stageEl.getBoundingClientRect());
     const x = Math.min(stageRect.width - 220, Math.max(12, e.clientX - stageRect.left + 14));
     const y = Math.min(stageRect.height - 92, Math.max(12, e.clientY - stageRect.top - 12));
-    tooltipEl.style.transform = `translate(${x}px, ${y}px)`;
+    tooltipEl.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     tooltipEl.hidden = false;
   });
 
   featuresGroup.addEventListener('pointerleave', () => {
+    hoveredEntityId = null;
     tooltipEl.hidden = true;
   });
 
@@ -587,5 +612,11 @@ export function createMapCanvas(
       focusOnPoint(entity.labelPoint.x, entity.labelPoint.y, zoomLevel);
     },
     resetView,
+    destroy() {
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+      window.removeEventListener('resize', handleResize);
+    },
   };
 }
