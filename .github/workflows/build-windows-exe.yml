@@ -103,17 +103,18 @@ jobs:
           path: PlatEdu.exe
 
       - name: Publicar descarga directa en GitHub Releases
-        shell: powershell
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $tag = 'latest-windows'
-          $notes = 'Version portatil de un solo archivo para Windows (PlatEdu.exe). Descarga, abre y juega sin instalar Python ni Node.js.'
-          & gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            & gh release upload $tag .\PlatEdu.exe --clobber
-            & gh release edit $tag --title 'PlatEdu Geo para Windows (PlatEdu.exe)' --notes $notes --latest
-          } else {
-            & gh release create $tag .\PlatEdu.exe --title 'PlatEdu Geo para Windows (PlatEdu.exe)' --notes $notes --latest
-          }
+          set -euo pipefail
+          TAG="latest-windows"
+          TITLE="PlatEdu Geo para Windows (PlatEdu.exe)"
+          NOTES="Version portatil de un solo archivo para Windows (PlatEdu.exe). Descarga, abre y explora sin instalar Python ni Node.js."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ./PlatEdu.exe --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" ./PlatEdu.exe --target "${{ github.sha }}" --title "$TITLE" --notes "$NOTES" --latest
+          fi
+          gh release view "$TAG" --json url,assets
