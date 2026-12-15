@@ -134,12 +134,17 @@ function renderCountryOverview(overview) {
  * @param {{
  *   dataset: object,
  *   progress: object,
+ *   pwaState?: { isInstalled: boolean, canPrompt: boolean, isIos: boolean },
  *   onOpenExplorer: (entityId?: string | null) => void,
  *   onOpenQuiz: () => void,
  *   onResetProgress: () => void,
+ *   onInstallApp?: () => Promise<{ outcome: string }>,
  * }} options
  */
-export function renderHomeView(container, { dataset, progress, onOpenExplorer, onOpenQuiz, onResetProgress }) {
+export function renderHomeView(
+  container,
+  { dataset, progress, pwaState, onOpenExplorer, onOpenQuiz, onResetProgress, onInstallApp }
+) {
   const totalEntities = dataset.entities.length;
   const exploredSet = new Set(progress.exploredIds);
   const exploredCount = dataset.entities.filter((e) => exploredSet.has(e.id)).length;
@@ -189,10 +194,22 @@ export function renderHomeView(container, { dataset, progress, onOpenExplorer, o
           </div>
         </div>
         <div class="header-actions" style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-          
+          ${
+            pwaState?.isInstalled
+              ? '<span class="pill pill--installed">✓ App instalada</span>'
+              : `<button type="button" class="btn btn--install btn--sm" data-action="install-pwa">
+                  <span aria-hidden="true">📲</span>
+                  <span>Instalar App</span>
+                </button>`
+          }
           <span class="pill pill--safe">Sin cuenta · Progreso local</span>
         </div>
       </header>
+
+      <div class="pwa-tip" data-pwa-tip hidden role="status" aria-live="polite">
+        <span class="pwa-tip__text" data-pwa-tip-text></span>
+        <button type="button" class="pwa-tip__close" data-action="dismiss-pwa-tip" aria-label="Cerrar aviso">✕</button>
+      </div>
 
       <main class="home-main">
         <section class="hero-card">
@@ -342,6 +359,36 @@ export function renderHomeView(container, { dataset, progress, onOpenExplorer, o
   const resumeBtn = container.querySelector('[data-action="resume-explorer"]');
   if (resumeBtn && lastEntity) {
     resumeBtn.addEventListener('click', () => onOpenExplorer(lastEntity.id));
+  }
+
+  const installBtn = container.querySelector('[data-action="install-pwa"]');
+  const pwaTip = container.querySelector('[data-pwa-tip]');
+  const pwaTipText = container.querySelector('[data-pwa-tip-text]');
+  const dismissTipBtn = container.querySelector('[data-action="dismiss-pwa-tip"]');
+
+  if (dismissTipBtn && pwaTip) {
+    dismissTipBtn.addEventListener('click', () => {
+      pwaTip.hidden = true;
+    });
+  }
+
+  if (installBtn && onInstallApp) {
+    installBtn.addEventListener('click', async () => {
+      const result = await onInstallApp();
+      if (!pwaTip || !pwaTipText) return;
+
+      if (result?.outcome === 'ios-instructions') {
+        pwaTipText.innerHTML =
+          'En iPhone o iPad: toca el botón <strong>Compartir</strong> y elige <strong>«Añadir a pantalla de inicio»</strong> para instalar PlatEdu Geo.';
+        pwaTip.hidden = false;
+      } else if (result?.outcome === 'manual-instructions') {
+        pwaTipText.innerHTML =
+          'En Chrome o Edge: abre el menú del navegador (arriba a la derecha) o busca el ícono de <strong>Instalar PlatEdu Geo</strong> en la barra de direcciones.';
+        pwaTip.hidden = false;
+      } else {
+        pwaTip.hidden = true;
+      }
+    });
   }
 
   const resetBtn = container.querySelector('[data-action="reset-progress"]');

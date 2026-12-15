@@ -6,6 +6,11 @@ import {
   recordQuizResult,
   resetMapProgress,
 } from './services/storage.js';
+import {
+  getPwaInstallState,
+  onPwaInstallStateChange,
+  triggerPwaInstall,
+} from './services/pwaInstall.js';
 import { renderHomeView } from './components/HomeView.js';
 import { createMapCanvas } from './components/MapCanvas.js';
 import { renderInfoPanel } from './components/InfoPanel.js';
@@ -74,6 +79,7 @@ function renderHome() {
   renderHomeView(appRoot, {
     dataset: state.dataset,
     progress: state.progress,
+    pwaState: getPwaInstallState(),
     onOpenExplorer: (resumeEntityId) => {
       openExplorer(resumeEntityId);
     },
@@ -85,6 +91,7 @@ function renderHome() {
       state.selectedId = null;
       renderHome();
     },
+    onInstallApp: triggerPwaInstall,
   });
 }
 
@@ -304,7 +311,17 @@ function registerOfflineServiceWorker() {
   });
 }
 
+let pwaListenerRegistered = false;
+
 async function bootstrap() {
+  if (!pwaListenerRegistered) {
+    pwaListenerRegistered = true;
+    onPwaInstallStateChange(() => {
+      if (state.view === 'home' && state.dataset) {
+        renderHome();
+      }
+    });
+  }
   registerOfflineServiceWorker();
   renderLoading();
   try {

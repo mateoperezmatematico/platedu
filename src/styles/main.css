@@ -226,6 +226,64 @@ code {
   color: #065f46;
 }
 
+.pill--installed {
+  background: #e0f2fe;
+  color: #075985;
+  border: 1px solid #bae6fd;
+}
+
+.btn--install {
+  background: linear-gradient(135deg, #0284c7 0%, #0f4c81 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+}
+
+.btn--install:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.pwa-tip {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0.35rem auto 0;
+  padding: 0 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.pwa-tip[hidden] {
+  display: none;
+}
+
+.pwa-tip__text {
+  flex: 1;
+  background: #e0f2fe;
+  color: #0c4a6e;
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.pwa-tip__close {
+  border: 1px solid #bae6fd;
+  background: #ffffff;
+  color: #0f4c81;
+  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pwa-tip__close:hover {
+  background: #f0f9ff;
+}
+
 .region-dot {
   display: inline-block;
   width: 10px;

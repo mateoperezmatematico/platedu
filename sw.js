@@ -1,12 +1,14 @@
-const CACHE_NAME = 'platedu-geo-v8';
+const CACHE_NAME = 'platedu-geo-v9';
 
 const CORE_ASSETS = [
   './',
   './index.html',
+  './manifest.webmanifest',
   './src/styles/main.css',
   './src/main.js',
   './src/services/dataLoader.js',
   './src/services/storage.js',
+  './src/services/pwaInstall.js',
   './src/components/HomeView.js',
   './src/components/MapCanvas.js',
   './src/components/InfoPanel.js',
@@ -16,6 +18,8 @@ const CORE_ASSETS = [
   './src/assets/flags/venezuela/VEN_NATIONAL.webp',
   './src/assets/coats/venezuela/VEN_NATIONAL.webp',
   './src/assets/icons/platedu-icon.webp',
+  './src/assets/icons/platedu-icon-192.png',
+  './src/assets/icons/platedu-icon-maskable-512.png',
   './src/assets/icons/platedu-icon.png',
 ];
 

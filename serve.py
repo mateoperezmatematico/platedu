@@ -23,7 +23,7 @@ SERVE_DIR = (
 HOST = "0.0.0.0"
 PORT = int(os.environ.get("PLATEDU_PORT", "4173"))
 
-COMPRESSIBLE_EXTS = {".html", ".css", ".js", ".mjs", ".json", ".svg", ".txt"}
+COMPRESSIBLE_EXTS = {".html", ".css", ".js", ".mjs", ".json", ".webmanifest", ".svg", ".txt"}
 MIN_GZIP_BYTES = 512
 
 _GZIP_LOCK = threading.Lock()
@@ -80,6 +80,7 @@ class PlateduHandler(SimpleHTTPRequestHandler):
         ".js": "application/javascript; charset=utf-8",
         ".mjs": "application/javascript; charset=utf-8",
         ".json": "application/json; charset=utf-8",
+        ".webmanifest": "application/manifest+json; charset=utf-8",
         ".svg": "image/svg+xml; charset=utf-8",
         ".webp": "image/webp",
         ".png": "image/png",
