@@ -6,3 +6,6 @@ Thumbs.db
 .env
 .env.*
 _coats_audit.html
+*.lnk
+__pycache__/
+*.pyc

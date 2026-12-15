@@ -42,15 +42,20 @@
 
 Para que las imágenes, el mapa y las animaciones carguen correctamente, la página debe abrirse mediante un pequeño servidor local (no basta con hacer doble clic directo en `index.html`).
 
-### Opción 1: La más fácil en Windows (doble clic en `PlatEdu.exe`, sin instalar nada)
-1. Haz doble clic en **`PlatEdu.exe`** (lo reconocerás por el ícono de PlatEdu).
-2. La aplicación abrirá automáticamente **PlatEdu Geo** como ventana de escritorio y mostrará un panel pequeño con el enlace local (`http://127.0.0.1:4173/`) y el enlace para tu teléfono en el mismo Wi-Fi.
-3. No necesitas tener Python ni Node.js instalados. Cuando termines de usarla, pulsa **«Cerrar servidor y salir»** (o desde el ícono en la bandeja del sistema).
+### Opción 1: Descargar `PlatEdu.exe` (un solo archivo, sin instalar nada)
+Ideal para compartir con estudiantes, docentes y familias en cualquier computadora con Windows:
 
-### Opción 2: Con Python (`iniciar-servidor.bat` o `py serve.py`)
-1. Asegúrate de tener **Python** instalado en tu PC.
-2. Haz doble clic en **`iniciar-servidor.bat`** o escribe `py serve.py` en la terminal.
-3. Abre `http://127.0.0.1:4173/` o `http://localhost:4173/` en tu navegador (o la dirección `http://192.168.x.x:4173/` desde tu teléfono en el mismo Wi-Fi).
+1. Descarga el archivo portátil **`PlatEdu.exe`** desde el enlace oficial de GitHub Releases:  
+   [Descargar PlatEdu.exe (última versión para Windows)](https://github.com/mateoperezmatematico/platedu/releases/latest/download/PlatEdu.exe)  
+   *(Este ejecutable se genera automáticamente en GitHub Actions cada vez que subes cambios a la rama `main`.)*
+2. Haz doble clic en **`PlatEdu.exe`** (verás el ícono del globo y Venezuela). Al ser un programa educativo independiente sin firma comercial, Windows SmartScreen o tu antivirus puede pedirte confirmación una primera vez (**Más información → Ejecutar de todas formas**).
+3. **PlatEdu Geo** incluye toda la página, las banderas, los escudos y los mapas dentro del mismo archivo: abrirá la app automáticamente sin necesitar Python ni Node.js ni conexión a internet. Cuando termines, pulsa **«Cerrar servidor y salir»**.
+4. *(Opcional)* Si estás editando el proyecto en tu PC y quieres recompilar tu propio `PlatEdu.exe`, haz doble clic en `launcher/compilar-exe.bat` (si tu antivirus como Avast bloquea la creación local de `.exe`, agrega la carpeta del proyecto a sus excepciones o usa el `PlatEdu.exe` compilado en GitHub Releases).
+
+### Opción 2: Con acceso directo de escritorio o Python (`PlatEdu.lnk` / `iniciar-servidor.bat`)
+1. Si ya tienes **Python 3** en tu PC, haz doble clic en **`PlatEdu`** (`PlatEdu.lnk`, modo ventana de aplicación sin consola negra) o en **`iniciar-servidor.bat`** (modo consola).
+2. Si descargaste la carpeta en otra PC y quieres generar el acceso directo con ícono, ejecuta `launcher/crear-acceso-directo.ps1` o haz doble clic en `launcher/platedu_app.pyw`.
+3. Abre http://127.0.0.1:4173/ o http://localhost:4173/ en tu navegador (o la dirección Wi-Fi mostrada para abrirla desde tu teléfono en la misma red).
 
 ### Opción 3: Para desarrolladores (Node.js + Vite)
 Si prefieres trabajar con el servidor de desarrollo de Vite:
@@ -66,8 +71,10 @@ npm run dev
 
 | Archivo o carpeta | ¿Para qué sirve? |
 | :--- | :--- |
-| **`PlatEdu.exe`** | Aplicación ejecutable para Windows con el ícono de PlatEdu: enciende la plataforma y abre la ventana automáticamente sin necesitar Python. |
-| **`launcher/`** | Código fuente (`PlatEduLauncher.cs`) y script (`build-exe.ps1`) con el que se construye `PlatEdu.exe`. |
+| **`PlatEdu.exe`** *(en Releases)* | Versión portátil todo-en-uno para Windows con el ícono de PlatEdu: lleva la web, banderas y escudos adentro y funciona sin instalar nada. |
+| **`.github/workflows/build-windows-exe.yml`** | Automatización en GitHub Actions que compila, verifica y publica `PlatEdu.exe` en GitHub Releases cada vez que actualizas `main`. |
+| **`launcher/`** | Código del ejecutable portátil (`PlatEduLauncher.cs`, `build-exe.ps1`, `compilar-exe.bat`) y lanzador con Python (`platedu_app.pyw`, `crear-acceso-directo.ps1`). |
+| **`src/assets/icons/`** | Íconos oficiales de PlatEdu Geo en `.ico`, `.png` y `.webp` para el escritorio, el navegador y la cabecera de la web. |
 | **`index.html`** | Es la puerta de entrada de la página web. |
 | **`iniciar-servidor.bat`** | Acceso directo alternativo en Windows para encender el servidor con Python. |
 | **`serve.py`** | Programa en Python que hace visible la página en tu navegador y en tu Wi-Fi local (con compresión rápida). |

@@ -5,21 +5,32 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+
+[assembly: AssemblyTitle("PlatEdu Geo")]
+[assembly: AssemblyDescription("Atlas Educativo Interactivo de Venezuela - Aplicacion Portatil")]
+[assembly: AssemblyProduct("PlatEdu Geo")]
+[assembly: AssemblyCompany("PlatEdu")]
+[assembly: AssemblyCopyright("PlatEdu Educativo")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 namespace PlatEduLauncher
 {
     internal static class Program
     {
-        private const string MutexName = "Local\\PlatEduGeoVenezuelaLauncher_v1";
+        private const string MutexName = "Local\\PlatEduGeoStandalone_v1";
 
         [STAThread]
         private static void Main(string[] args)
         {
             bool noBrowser = false;
+            bool devMode = false;
             int requestedPort = 4173;
 
             string envPort = Environment.GetEnvironmentVariable("PLATEDU_PORT");
@@ -29,18 +40,25 @@ namespace PlatEduLauncher
                 requestedPort = parsedEnv;
             }
 
-            for (int i = 0; i < args.Length; i++)
+            if (args != null)
             {
-                if (string.Equals(args[i], "--no-browser", StringComparison.OrdinalIgnoreCase))
+                for (int i = 0; i < args.Length; i++)
                 {
-                    noBrowser = true;
-                }
-                else if (string.Equals(args[i], "--port", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-                {
-                    int p;
-                    if (int.TryParse(args[i + 1], out p) && p > 0 && p < 65536)
+                    if (string.Equals(args[i], "--no-browser", StringComparison.OrdinalIgnoreCase))
                     {
-                        requestedPort = p;
+                        noBrowser = true;
+                    }
+                    else if (string.Equals(args[i], "--dev", StringComparison.OrdinalIgnoreCase))
+                    {
+                        devMode = true;
+                    }
+                    else if (string.Equals(args[i], "--port", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                    {
+                        int parsedArg;
+                        if (int.TryParse(args[i + 1], out parsedArg) && parsedArg > 0 && parsedArg < 65536)
+                        {
+                            requestedPort = parsedArg;
+                        }
                     }
                 }
             }
@@ -60,11 +78,16 @@ namespace PlatEduLauncher
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
 
-                string serveDir = ResolveServeDirectory();
-                if (serveDir == null)
+                AssetStore assets;
+                try
+                {
+                    string diskRoot = devMode ? ResolveDiskRoot() : null;
+                    assets = new AssetStore(diskRoot);
+                }
+                catch (Exception ex)
                 {
                     MessageBox.Show(
-                        "No se encontro index.html junto a PlatEdu.exe.\nColoca PlatEdu.exe en la carpeta raiz del proyecto PlatEdu.",
+                        "No se pudieron cargar los recursos internos de PlatEdu Geo:\n" + ex.Message,
                         "PlatEdu Geo",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error
@@ -72,7 +95,7 @@ namespace PlatEduLauncher
                     return;
                 }
 
-                SimpleStaticServer server = new SimpleStaticServer(serveDir);
+                EmbeddedStaticServer server = new EmbeddedStaticServer(assets);
                 int activePort;
                 try
                 {
@@ -81,7 +104,7 @@ namespace PlatEduLauncher
                 catch (Exception ex)
                 {
                     MessageBox.Show(
-                        "No se pudo iniciar el servidor local de PlatEdu:\n" + ex.Message,
+                        "No se pudo iniciar el servidor local de PlatEdu Geo:\n" + ex.Message,
                         "PlatEdu Geo",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error
@@ -91,7 +114,7 @@ namespace PlatEduLauncher
 
                 try
                 {
-                    using (LauncherForm form = new LauncherForm(server, activePort, noBrowser))
+                    using (LauncherForm form = new LauncherForm(server, assets, activePort, noBrowser))
                     {
                         Application.Run(form);
                     }
@@ -103,21 +126,146 @@ namespace PlatEduLauncher
             }
         }
 
-        private static string ResolveServeDirectory()
+        private static string ResolveDiskRoot()
         {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            if (File.Exists(Path.Combine(baseDir, "index.html")))
+            string fullBase = Path.GetFullPath(baseDir);
+            if (File.Exists(Path.Combine(fullBase, "index.html")))
             {
-                return Path.GetFullPath(baseDir);
+                return fullBase;
             }
 
-            DirectoryInfo parent = Directory.GetParent(baseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            DirectoryInfo parent = Directory.GetParent(fullBase.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             if (parent != null && File.Exists(Path.Combine(parent.FullName, "index.html")))
             {
                 return Path.GetFullPath(parent.FullName);
             }
 
             return null;
+        }
+    }
+
+    internal sealed class AssetStore
+    {
+        private const string ResourceName = "PlatEdu.assets.zip";
+        private readonly string _diskRoot;
+        private readonly string _diskRootWithSep;
+        private readonly Dictionary<string, byte[]> _embeddedFiles;
+
+        public AssetStore(string diskRoot)
+        {
+            _diskRoot = diskRoot;
+            if (!string.IsNullOrEmpty(_diskRoot))
+            {
+                _diskRootWithSep = _diskRoot.EndsWith(Path.DirectorySeparatorChar.ToString())
+                    ? _diskRoot
+                    : _diskRoot + Path.DirectorySeparatorChar;
+                _embeddedFiles = null;
+                return;
+            }
+
+            _embeddedFiles = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            Assembly asm = Assembly.GetExecutingAssembly();
+            using (Stream resStream = asm.GetManifestResourceStream(ResourceName))
+            {
+                if (resStream == null)
+                {
+                    throw new InvalidOperationException("Recurso embebido '" + ResourceName + "' no encontrado.");
+                }
+
+                using (ZipArchive archive = new ZipArchive(resStream, ZipArchiveMode.Read))
+                {
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name))
+                        {
+                            continue;
+                        }
+
+                        string key = NormalizeKey(entry.FullName);
+                        using (Stream entryStream = entry.Open())
+                        using (MemoryStream ms = new MemoryStream())
+                        {
+                            entryStream.CopyTo(ms);
+                            _embeddedFiles[key] = ms.ToArray();
+                        }
+                    }
+                }
+            }
+
+            if (_embeddedFiles.Count == 0 || !_embeddedFiles.ContainsKey("index.html"))
+            {
+                throw new InvalidOperationException("El paquete interno de recursos no contiene index.html.");
+            }
+        }
+
+        public bool IsDiskMode
+        {
+            get { return !string.IsNullOrEmpty(_diskRoot); }
+        }
+
+        public bool TryGetBytes(string relativePath, out byte[] data, out string normalizedKey, out long versionStamp)
+        {
+            normalizedKey = NormalizeKey(relativePath);
+            if (string.IsNullOrEmpty(normalizedKey))
+            {
+                normalizedKey = "index.html";
+            }
+
+            if (IsDiskMode)
+            {
+                data = null;
+                versionStamp = 0;
+                string osRel = normalizedKey.Replace('/', Path.DirectorySeparatorChar);
+                string fullPath = Path.GetFullPath(Path.Combine(_diskRoot, osRel));
+                if (!fullPath.StartsWith(_diskRootWithSep, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(fullPath, _diskRoot, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                if (Directory.Exists(fullPath))
+                {
+                    fullPath = Path.Combine(fullPath, "index.html");
+                    normalizedKey = normalizedKey.TrimEnd('/') + "/index.html";
+                }
+
+                if (!File.Exists(fullPath))
+                {
+                    return false;
+                }
+
+                FileInfo info = new FileInfo(fullPath);
+                versionStamp = info.LastWriteTimeUtc.Ticks;
+                data = File.ReadAllBytes(fullPath);
+                return true;
+            }
+
+            if (_embeddedFiles.TryGetValue(normalizedKey, out data))
+            {
+                versionStamp = 1;
+                return true;
+            }
+
+            string dirIndexKey = normalizedKey.TrimEnd('/') + "/index.html";
+            if (_embeddedFiles.TryGetValue(dirIndexKey, out data))
+            {
+                normalizedKey = dirIndexKey;
+                versionStamp = 1;
+                return true;
+            }
+
+            versionStamp = 0;
+            return false;
+        }
+
+        private static string NormalizeKey(string rawPath)
+        {
+            if (string.IsNullOrEmpty(rawPath))
+            {
+                return string.Empty;
+            }
+            return rawPath.Replace('\\', '/').TrimStart('/');
         }
     }
 
@@ -134,8 +282,9 @@ namespace PlatEduLauncher
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Google\Chrome\Application\chrome.exe")
             };
 
-            foreach (string exe in candidates)
+            for (int i = 0; i < candidates.Length; i++)
             {
+                string exe = candidates[i];
                 if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
                 {
                     try
@@ -167,18 +316,39 @@ namespace PlatEduLauncher
 
         public static string GetLanIpv4()
         {
+            string fallbackIp = null;
             try
             {
-                using (Socket sock = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+                NetworkInterface[] interfaces = NetworkInterface.GetAllNetworkInterfaces();
+                for (int i = 0; i < interfaces.Length; i++)
                 {
-                    sock.Connect("8.8.8.8", 80);
-                    IPEndPoint ep = sock.LocalEndPoint as IPEndPoint;
-                    if (ep != null)
+                    NetworkInterface ni = interfaces[i];
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                        ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel)
                     {
-                        string ip = ep.Address.ToString();
-                        if (!ip.StartsWith("127.") && !ip.StartsWith("169.254."))
+                        continue;
+                    }
+
+                    IPInterfaceProperties props = ni.GetIPProperties();
+                    bool hasGateway = props.GatewayAddresses != null && props.GatewayAddresses.Count > 0;
+                    foreach (UnicastIPAddressInformation addr in props.UnicastAddresses)
+                    {
+                        if (addr.Address.AddressFamily == AddressFamily.InterNetwork)
                         {
-                            return ip;
+                            string ip = addr.Address.ToString();
+                            if (ip.StartsWith("127.") || ip.StartsWith("169.254."))
+                            {
+                                continue;
+                            }
+                            if (hasGateway)
+                            {
+                                return ip;
+                            }
+                            if (fallbackIp == null)
+                            {
+                                fallbackIp = ip;
+                            }
                         }
                     }
                 }
@@ -187,30 +357,11 @@ namespace PlatEduLauncher
             {
             }
 
-            try
-            {
-                IPAddress[] addrs = Dns.GetHostAddresses(Dns.GetHostName());
-                foreach (IPAddress addr in addrs)
-                {
-                    if (addr.AddressFamily == AddressFamily.InterNetwork)
-                    {
-                        string ip = addr.ToString();
-                        if (!ip.StartsWith("127.") && !ip.StartsWith("169.254."))
-                        {
-                            return ip;
-                        }
-                    }
-                }
-            }
-            catch
-            {
-            }
-
-            return null;
+            return fallbackIp;
         }
     }
 
-    internal sealed class SimpleStaticServer
+    internal sealed class EmbeddedStaticServer
     {
         private static readonly Dictionary<string, string> MimeTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -239,27 +390,25 @@ namespace PlatEduLauncher
             ".webp", ".png", ".jpg", ".jpeg", ".ico"
         };
 
-        private readonly string _rootDir;
-        private readonly string _rootDirWithSep;
+        private readonly AssetStore _assets;
         private readonly object _gzipLock = new object();
         private readonly Dictionary<string, CachedGzip> _gzipCache = new Dictionary<string, CachedGzip>(StringComparer.OrdinalIgnoreCase);
         private TcpListener _listener;
         private Thread _acceptThread;
         private volatile bool _running;
 
+        public bool IsLoopbackOnly { get; private set; }
+
         private sealed class CachedGzip
         {
-            public long LastWriteTicks;
-            public long RawLength;
+            public long VersionStamp;
+            public int RawLength;
             public byte[] Data;
         }
 
-        public SimpleStaticServer(string rootDir)
+        public EmbeddedStaticServer(AssetStore assets)
         {
-            _rootDir = Path.GetFullPath(rootDir);
-            _rootDirWithSep = _rootDir.EndsWith(Path.DirectorySeparatorChar.ToString())
-                ? _rootDir
-                : _rootDir + Path.DirectorySeparatorChar;
+            _assets = assets;
         }
 
         public int Start(int startPort, int endPort)
@@ -268,6 +417,7 @@ namespace PlatEduLauncher
             for (int port = startPort; port <= endPort; port++)
             {
                 TcpListener candidate = null;
+                bool loopbackOnly = false;
                 try
                 {
                     try
@@ -281,11 +431,27 @@ namespace PlatEduLauncher
                         if (candidate != null)
                         {
                             try { candidate.Stop(); } catch { }
+                            candidate = null;
                         }
-                        candidate = new TcpListener(IPAddress.Any, port);
-                        candidate.Start();
+                        try
+                        {
+                            candidate = new TcpListener(IPAddress.Any, port);
+                            candidate.Start();
+                        }
+                        catch (SocketException)
+                        {
+                            if (candidate != null)
+                            {
+                                try { candidate.Stop(); } catch { }
+                                candidate = null;
+                            }
+                            candidate = new TcpListener(IPAddress.Loopback, port);
+                            candidate.Start();
+                            loopbackOnly = true;
+                        }
                     }
 
+                    IsLoopbackOnly = loopbackOnly;
                     _listener = candidate;
                     _running = true;
                     _acceptThread = new Thread(AcceptLoop);
@@ -393,48 +559,33 @@ namespace PlatEduLauncher
                     string decodedPath = Uri.UnescapeDataString(rawPath);
                     if (string.IsNullOrEmpty(decodedPath) || decodedPath == "/")
                     {
-                        decodedPath = "/index.html";
+                        decodedPath = "index.html";
                     }
 
-                    string relative = decodedPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-                    string fullPath = Path.GetFullPath(Path.Combine(_rootDir, relative));
-                    if (!fullPath.StartsWith(_rootDirWithSep, StringComparison.OrdinalIgnoreCase) &&
-                        !string.Equals(fullPath, _rootDir, StringComparison.OrdinalIgnoreCase))
+                    if (decodedPath.IndexOf("..", StringComparison.Ordinal) >= 0)
                     {
                         WriteSimpleResponse(stream, 403, "Forbidden", "Forbidden");
                         return;
                     }
 
-                    if (Directory.Exists(fullPath))
-                    {
-                        fullPath = Path.Combine(fullPath, "index.html");
-                    }
-
-                    if (!File.Exists(fullPath))
+                    byte[] rawData;
+                    string resolvedKey;
+                    long versionStamp;
+                    if (!_assets.TryGetBytes(decodedPath, out rawData, out resolvedKey, out versionStamp))
                     {
                         WriteSimpleResponse(stream, 404, "Not Found", "Not Found");
                         return;
                     }
 
-                    string ext = Path.GetExtension(fullPath);
+                    string ext = Path.GetExtension(resolvedKey);
                     string contentType;
                     if (!MimeTypes.TryGetValue(ext, out contentType))
                     {
                         contentType = "application/octet-stream";
                     }
 
-                    FileInfo info = new FileInfo(fullPath);
-                    bool useGzip = wantsGzip && CompressibleExts.Contains(ext) && info.Length >= 512;
-                    byte[] payload;
-
-                    if (useGzip)
-                    {
-                        payload = GetGzipPayload(fullPath, info.LastWriteTimeUtc.Ticks, info.Length);
-                    }
-                    else
-                    {
-                        payload = File.ReadAllBytes(fullPath);
-                    }
+                    bool useGzip = wantsGzip && CompressibleExts.Contains(ext) && rawData.Length >= 512;
+                    byte[] payload = useGzip ? GetGzipPayload(resolvedKey, versionStamp, rawData) : rawData;
 
                     string cacheControl = LongCacheExts.Contains(ext) ? "public, max-age=86400" : "no-cache";
                     StringBuilder sb = new StringBuilder();
@@ -448,7 +599,6 @@ namespace PlatEduLauncher
                     sb.AppendFormat("Cache-Control: {0}\r\n", cacheControl);
                     sb.Append("Access-Control-Allow-Origin: *\r\n");
                     sb.Append("Vary: Accept-Encoding\r\n");
-                    sb.AppendFormat("Last-Modified: {0}\r\n", info.LastWriteTimeUtc.ToString("R"));
                     sb.Append("Connection: close\r\n\r\n");
 
                     byte[] headerBytes = Encoding.ASCII.GetBytes(sb.ToString());
@@ -465,26 +615,25 @@ namespace PlatEduLauncher
             }
         }
 
-        private byte[] GetGzipPayload(string fullPath, long ticks, long rawLength)
+        private byte[] GetGzipPayload(string key, long versionStamp, byte[] rawData)
         {
             lock (_gzipLock)
             {
                 CachedGzip entry;
-                if (_gzipCache.TryGetValue(fullPath, out entry) &&
-                    entry.LastWriteTicks == ticks &&
-                    entry.RawLength == rawLength)
+                if (_gzipCache.TryGetValue(key, out entry) &&
+                    entry.VersionStamp == versionStamp &&
+                    entry.RawLength == rawData.Length)
                 {
                     return entry.Data;
                 }
             }
 
-            byte[] raw = File.ReadAllBytes(fullPath);
             byte[] compressed;
             using (MemoryStream ms = new MemoryStream())
             {
                 using (GZipStream gz = new GZipStream(ms, CompressionLevel.Optimal, true))
                 {
-                    gz.Write(raw, 0, raw.Length);
+                    gz.Write(rawData, 0, rawData.Length);
                 }
                 compressed = ms.ToArray();
             }
@@ -496,10 +645,10 @@ namespace PlatEduLauncher
                     _gzipCache.Clear();
                 }
                 CachedGzip next = new CachedGzip();
-                next.LastWriteTicks = ticks;
-                next.RawLength = rawLength;
+                next.VersionStamp = versionStamp;
+                next.RawLength = rawData.Length;
                 next.Data = compressed;
-                _gzipCache[fullPath] = next;
+                _gzipCache[key] = next;
             }
 
             return compressed;
@@ -543,23 +692,24 @@ namespace PlatEduLauncher
 
     internal sealed class LauncherForm : Form
     {
-        private readonly SimpleStaticServer _server;
+        private readonly EmbeddedStaticServer _server;
         private readonly string _localUrl;
         private readonly string _lanUrl;
         private readonly NotifyIcon _trayIcon;
         private bool _forceExit;
 
-        public LauncherForm(SimpleStaticServer server, int port, bool noBrowser)
+        public LauncherForm(EmbeddedStaticServer server, AssetStore assets, int port, bool noBrowser)
         {
             _server = server;
             _localUrl = string.Format("http://127.0.0.1:{0}/", port);
-            string lanIp = BrowserHelper.GetLanIpv4();
+            string lanIp = server.IsLoopbackOnly ? null : BrowserHelper.GetLanIpv4();
             _lanUrl = string.IsNullOrEmpty(lanIp) ? null : string.Format("http://{0}:{1}/", lanIp, port);
 
             Icon appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Image headerLogo = LoadHeaderLogo(assets, appIcon);
 
             Text = "PlatEdu Geo · Atlas de Venezuela";
-            ClientSize = new Size(428, 252);
+            ClientSize = new Size(442, 262);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -571,17 +721,17 @@ namespace PlatEduLauncher
 
             Panel headerPanel = new Panel();
             headerPanel.Dock = DockStyle.Top;
-            headerPanel.Height = 82;
+            headerPanel.Height = 84;
             headerPanel.BackColor = Color.FromArgb(15, 76, 129);
             Controls.Add(headerPanel);
 
             PictureBox iconBox = new PictureBox();
             iconBox.Size = new Size(54, 54);
-            iconBox.Location = new Point(18, 14);
+            iconBox.Location = new Point(18, 15);
             iconBox.SizeMode = PictureBoxSizeMode.Zoom;
-            if (appIcon != null)
+            if (headerLogo != null)
             {
-                iconBox.Image = appIcon.ToBitmap();
+                iconBox.Image = headerLogo;
             }
             headerPanel.Controls.Add(iconBox);
 
@@ -594,7 +744,7 @@ namespace PlatEduLauncher
             headerPanel.Controls.Add(titleLbl);
 
             Label subLbl = new Label();
-            subLbl.Text = "Atlas Interactivo de Venezuela · Activo";
+            subLbl.Text = "Atlas Interactivo de Venezuela · Portatil";
             subLbl.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
             subLbl.ForeColor = Color.FromArgb(219, 234, 254);
             subLbl.AutoSize = true;
@@ -606,17 +756,17 @@ namespace PlatEduLauncher
             localLbl.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             localLbl.ForeColor = Color.FromArgb(15, 23, 42);
             localLbl.AutoSize = true;
-            localLbl.Location = new Point(20, 100);
+            localLbl.Location = new Point(20, 102);
             Controls.Add(localLbl);
 
             Label lanLbl = new Label();
             lanLbl.Text = _lanUrl != null
                 ? "En tu telefono (mismo Wi-Fi):  " + _lanUrl
-                : "Sin conexion Wi-Fi local detectada (funciona local sin internet).";
+                : "Modo portatil listo (funciona incluso sin internet).";
             lanLbl.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
             lanLbl.ForeColor = Color.FromArgb(71, 85, 105);
             lanLbl.AutoSize = true;
-            lanLbl.Location = new Point(20, 126);
+            lanLbl.Location = new Point(20, 128);
             Controls.Add(lanLbl);
 
             Button openBtn = new Button();
@@ -626,8 +776,8 @@ namespace PlatEduLauncher
             openBtn.ForeColor = Color.White;
             openBtn.FlatStyle = FlatStyle.Flat;
             openBtn.FlatAppearance.BorderSize = 0;
-            openBtn.Size = new Size(188, 38);
-            openBtn.Location = new Point(20, 162);
+            openBtn.Size = new Size(195, 38);
+            openBtn.Location = new Point(20, 164);
             openBtn.Cursor = Cursors.Hand;
             openBtn.Click += delegate { BrowserHelper.OpenApp(_localUrl); };
             Controls.Add(openBtn);
@@ -639,26 +789,26 @@ namespace PlatEduLauncher
             copyBtn.ForeColor = Color.FromArgb(15, 76, 129);
             copyBtn.FlatStyle = FlatStyle.Flat;
             copyBtn.FlatAppearance.BorderColor = Color.FromArgb(191, 219, 254);
-            copyBtn.Size = new Size(188, 38);
-            copyBtn.Location = new Point(220, 162);
+            copyBtn.Size = new Size(195, 38);
+            copyBtn.Location = new Point(227, 164);
             copyBtn.Cursor = Cursors.Hand;
             copyBtn.Click += delegate
             {
                 string target = _lanUrl ?? _localUrl;
                 Clipboard.SetText(target);
-                copyBtn.Text = "Enlace copiado!";
+                copyBtn.Text = "¡Enlace copiado!";
             };
             Controls.Add(copyBtn);
 
             Button exitBtn = new Button();
             exitBtn.Text = "Cerrar servidor y salir";
-            exitBtn.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
+            exitBtn.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
             exitBtn.BackColor = Color.FromArgb(254, 226, 226);
             exitBtn.ForeColor = Color.FromArgb(185, 28, 28);
             exitBtn.FlatStyle = FlatStyle.Flat;
             exitBtn.FlatAppearance.BorderColor = Color.FromArgb(252, 165, 165);
-            exitBtn.Size = new Size(388, 32);
-            exitBtn.Location = new Point(20, 208);
+            exitBtn.Size = new Size(402, 34);
+            exitBtn.Location = new Point(20, 212);
             exitBtn.Cursor = Cursors.Hand;
             exitBtn.Click += delegate { ExitApp(); };
             Controls.Add(exitBtn);
@@ -676,18 +826,36 @@ namespace PlatEduLauncher
             _trayIcon.Visible = true;
             _trayIcon.DoubleClick += delegate { RestoreFromTray(); };
 
-            if (noBrowser)
-            {
-                WindowState = FormWindowState.Minimized;
-                ShowInTaskbar = false;
-            }
-            else
+            if (!noBrowser)
             {
                 Shown += delegate
                 {
                     BrowserHelper.OpenApp(_localUrl);
                 };
             }
+        }
+
+        private static Image LoadHeaderLogo(AssetStore assets, Icon fallbackIcon)
+        {
+            byte[] pngBytes;
+            string unusedKey;
+            long unusedStamp;
+            if (assets != null && assets.TryGetBytes("src/assets/icons/platedu-icon.png", out pngBytes, out unusedKey, out unusedStamp))
+            {
+                try
+                {
+                    using (MemoryStream ms = new MemoryStream(pngBytes))
+                    using (Image img = Image.FromStream(ms))
+                    {
+                        return new Bitmap(img);
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return fallbackIcon != null ? fallbackIcon.ToBitmap() : null;
         }
 
         private void RestoreFromTray()
