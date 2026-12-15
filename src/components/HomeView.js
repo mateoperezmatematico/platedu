@@ -181,11 +181,7 @@ export function renderHomeView(container, { dataset, progress, onOpenExplorer, o
       <header class="home-header">
         <div class="brand">
           <span class="brand__mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="9"></circle>
-              <ellipse cx="12" cy="12" rx="4.2" ry="9"></ellipse>
-              <path d="M3.5 9h17M3.5 15h17"></path>
-            </svg>
+            <img src="./src/assets/icons/platedu-icon.webp" alt="PlatEdu Geo" class="brand__icon-img" decoding="async" />
           </span>
           <div>
             <span class="brand__name">PlatEdu Geo</span>

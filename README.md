@@ -42,22 +42,15 @@
 
 Para que las imágenes, el mapa y las animaciones carguen correctamente, la página debe abrirse mediante un pequeño servidor local (no basta con hacer doble clic directo en `index.html`).
 
-### Opción 1: La más fácil en Windows (un clic)
+### Opción 1: La más fácil en Windows (doble clic en `PlatEdu.exe`, sin instalar nada)
+1. Haz doble clic en **`PlatEdu.exe`** (lo reconocerás por el ícono de PlatEdu).
+2. La aplicación abrirá automáticamente **PlatEdu Geo** como ventana de escritorio y mostrará un panel pequeño con el enlace local (`http://127.0.0.1:4173/`) y el enlace para tu teléfono en el mismo Wi-Fi.
+3. No necesitas tener Python ni Node.js instalados. Cuando termines de usarla, pulsa **«Cerrar servidor y salir»** (o desde el ícono en la bandeja del sistema).
+
+### Opción 2: Con Python (`iniciar-servidor.bat` o `py serve.py`)
 1. Asegúrate de tener **Python** instalado en tu PC.
-2. Haz doble clic en el archivo **`iniciar-servidor.bat`**.
-3. Se abrirá una ventana negra mostrando direcciones web como:
-   - `http://127.0.0.1:4173/` (para abrir en esa misma computadora).
-   - `http://192.168.x.x:4173/` (para abrir desde tu teléfono si está conectado al **mismo Wi-Fi**).
-4. Copia y pega cualquiera de esas direcciones en Google Chrome, Edge o tu navegador favorito.
-
-### Opción 2: Desde la terminal con Python
-Abre una terminal dentro de esta carpeta y escribe:
-
-```bash
-py serve.py
-```
-
-Luego abre `http://127.0.0.1:4173/` o `http://localhost:4173/` en tu navegador.
+2. Haz doble clic en **`iniciar-servidor.bat`** o escribe `py serve.py` en la terminal.
+3. Abre `http://127.0.0.1:4173/` o `http://localhost:4173/` en tu navegador (o la dirección `http://192.168.x.x:4173/` desde tu teléfono en el mismo Wi-Fi).
 
 ### Opción 3: Para desarrolladores (Node.js + Vite)
 Si prefieres trabajar con el servidor de desarrollo de Vite:
@@ -73,8 +66,10 @@ npm run dev
 
 | Archivo o carpeta | ¿Para qué sirve? |
 | :--- | :--- |
+| **`PlatEdu.exe`** | Aplicación ejecutable para Windows con el ícono de PlatEdu: enciende la plataforma y abre la ventana automáticamente sin necesitar Python. |
+| **`launcher/`** | Código fuente (`PlatEduLauncher.cs`) y script (`build-exe.ps1`) con el que se construye `PlatEdu.exe`. |
 | **`index.html`** | Es la puerta de entrada de la página web. |
-| **`iniciar-servidor.bat`** | Acceso directo en Windows para encender la página con doble clic. |
+| **`iniciar-servidor.bat`** | Acceso directo alternativo en Windows para encender el servidor con Python. |
 | **`serve.py`** | Programa en Python que hace visible la página en tu navegador y en tu Wi-Fi local (con compresión rápida). |
 | **`actualizar-github.bat`** | Acceso directo en Windows para guardar y subir cambios nuevos al repositorio en GitHub. |
 | **`src/data/venezuela.json`** | Archivo de texto estructurado donde viven **todos los datos** (estados, capitales, gastronomía, recursos, clima, textos y coordenadas del mapa). Está separado del diseño para poder añadir mapas de otros países o del mundo en el futuro. |

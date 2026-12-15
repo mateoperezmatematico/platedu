@@ -1,4 +1,4 @@
-const CACHE_NAME = 'platedu-geo-v7';
+const CACHE_NAME = 'platedu-geo-v8';
 
 const CORE_ASSETS = [
   './',
@@ -15,6 +15,8 @@ const CORE_ASSETS = [
   './src/data/venezuela.data.js',
   './src/assets/flags/venezuela/VEN_NATIONAL.webp',
   './src/assets/coats/venezuela/VEN_NATIONAL.webp',
+  './src/assets/icons/platedu-icon.webp',
+  './src/assets/icons/platedu-icon.png',
 ];
 
 function resolveScopedUrls(paths) {
@@ -112,8 +114,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/@') || url.searchParams.has('t')) return;
 
   if (
-    (url.pathname.includes('/assets/flags/') || url.pathname.includes('/assets/coats/')) &&
-    (url.pathname.endsWith('.webp') || url.pathname.endsWith('.svg'))
+    (url.pathname.includes('/assets/flags/') ||
+      url.pathname.includes('/assets/coats/') ||
+      url.pathname.includes('/assets/icons/')) &&
+    (url.pathname.endsWith('.webp') ||
+      url.pathname.endsWith('.png') ||
+      url.pathname.endsWith('.ico') ||
+      url.pathname.endsWith('.svg'))
   ) {
     event.respondWith(staleWhileRevalidate(request));
     return;
