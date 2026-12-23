@@ -1,4 +1,4 @@
-const CACHE_NAME = 'platedu-geo-v9';
+const CACHE_NAME = 'platedu-geo-v13';
 
 const CORE_ASSETS = [
   './',
@@ -13,6 +13,7 @@ const CORE_ASSETS = [
   './src/components/MapCanvas.js',
   './src/components/InfoPanel.js',
   './src/components/QuizView.js',
+  './src/data/catalog.js',
   './src/data/venezuela.json',
   './src/data/venezuela.data.js',
   './src/assets/flags/venezuela/VEN_NATIONAL.webp',

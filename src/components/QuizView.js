@@ -1,65 +1,75 @@
 import { createMapCanvas } from './MapCanvas.js';
+import { getMapUiLabels } from '../data/catalog.js';
 
 const QUIZ_LENGTH = 10;
 
-const QUIZ_MODES = [
-  {
-    id: 'map-locate',
-    icon: '📍',
-    title: 'Ubica en el Mapa',
-    description: 'Encuentra cada estado o entidad directamente sobre el mapa mudo interactivo.',
-    badge: 'Mapa SVG',
-  },
-  {
-    id: 'capitals',
-    icon: '🏛️',
-    title: 'Capitales',
-    description: 'Pon a prueba tu memoria identificando la capital oficial de cada territorio.',
-    badge: 'Opción múltiple',
-  },
-  {
-    id: 'flags',
-    icon: '🏳️',
-    title: 'Banderas',
-    description: 'Observa los símbolos y colores de cada bandera e identifica a qué entidad pertenece.',
-    badge: 'Vexilología',
-  },
-  {
-    id: 'coats',
-    icon: '🛡️',
-    title: 'Escudos Regionales',
-    description: 'Observa el escudo de armas y su heráldica e identifica a qué estado o entidad pertenece.',
-    badge: 'Heráldica',
-  },
-  {
-    id: 'regions',
-    icon: '🧭',
-    title: 'Regiones',
-    description: 'Clasifica los estados según su región político-administrativa.',
-    badge: 'Geografía regional',
-  },
-  {
-    id: 'gastronomy',
-    icon: '🍲',
-    title: 'Gastronomía Típica',
-    description: 'Identifica a qué estado o territorio pertenecen sus platos, bebidas y dulces tradicionales.',
-    badge: 'Cultura culinaria',
-  },
-  {
-    id: 'resources',
-    icon: '⛏️',
-    title: 'Recursos y Cultura',
-    description: 'Reconoce cada entidad por sus recursos naturales, producción económica y tradiciones.',
-    badge: 'Economía y patrimonio',
-  },
-  {
-    id: 'mixed',
-    icon: '🎲',
-    title: 'Reto Mixto',
-    description: 'Combinación aleatoria de capitales, banderas, escudos, regiones, gastronomía y recursos.',
-    badge: 'Variado',
-  },
-];
+function getQuizModes(labels) {
+  const unit = labels.entitySingular;
+  const reg = labels.regionLabel.toLowerCase();
+  const regCap =
+    labels.regionLabelPlural.charAt(0).toUpperCase() + labels.regionLabelPlural.slice(1);
+  return [
+    {
+      id: 'map-locate',
+      icon: '📍',
+      title: 'Ubica en el Mapa',
+      description: `Encuentra cada ${unit} directamente sobre el mapa mudo interactivo.`,
+      badge: 'Mapa SVG',
+    },
+    {
+      id: 'capitals',
+      icon: '🏛️',
+      title: 'Capitales',
+      description: `Pon a prueba tu memoria identificando la capital oficial de cada ${unit}.`,
+      badge: 'Opción múltiple',
+    },
+    {
+      id: 'flags',
+      icon: '🏳️',
+      title: 'Banderas',
+      description: `Observa los símbolos y colores de cada bandera e identifica a qué ${unit} pertenece.`,
+      badge: 'Vexilología',
+    },
+    {
+      id: 'coats',
+      icon: '🛡️',
+      title: labels.coatQuizTitle,
+      description: `Observa el escudo de armas y su heráldica e identifica a qué ${unit} pertenece.`,
+      badge: 'Heráldica',
+    },
+    {
+      id: 'regions',
+      icon: '🧭',
+      title: regCap,
+      description: `Clasifica cada ${unit} según su ${reg} geográfica o político-administrativa.`,
+      badge: 'Geografía regional',
+    },
+    {
+      id: 'gastronomy',
+      icon: '🍲',
+      title: 'Gastronomía Típica',
+      description: `Identifica a qué ${unit} pertenecen sus platos, bebidas y dulces tradicionales.`,
+      badge: 'Cultura culinaria',
+    },
+    {
+      id: 'resources',
+      icon: '⛏️',
+      title: 'Recursos y Cultura',
+      description: `Reconoce cada ${unit} por sus recursos naturales, producción económica y tradiciones.`,
+      badge: 'Economía y patrimonio',
+    },
+    {
+      id: 'mixed',
+      icon: '🎲',
+      title: 'Reto Mixto',
+      description:
+        labels.regionLabel === 'Ubicación'
+          ? 'Combinación aleatoria de capitales, banderas y ubicación por subregiones.'
+          : 'Combinación aleatoria de capitales, banderas, escudos, regiones, gastronomía y recursos.',
+      badge: 'Variado',
+    },
+  ];
+}
 
 /**
  * Escape text safely before interpolating into HTML templates.
@@ -127,7 +137,9 @@ function buildEntityNameOptions(dataset, target) {
  * @param {object} dataset
  * @param {string} mode
  */
-function buildQuestions(dataset, mode) {
+function buildQuestions(dataset, mode, labels) {
+  const unit = labels.entitySingular;
+  const regLower = labels.regionLabel.toLowerCase();
   const pool = getPoolForMode(dataset, mode);
   const targets = shuffle(pool).slice(0, Math.min(QUIZ_LENGTH, pool.length));
   const mixedKinds = ['capitals', 'regions'];
@@ -160,7 +172,7 @@ function buildQuestions(dataset, mode) {
         kind,
         target,
         prompt: `¿Cuál es la capital de ${target.name}?`,
-        hint: `${target.type} · ${target.regionName}`,
+        hint: target.type ? `${target.type} · ${target.regionName}` : target.locationText || target.regionName,
         showFlag: Boolean(target.flag?.url),
         options: shuffle([
           { value: target.capital, label: target.capital, isCorrect: true },
@@ -173,7 +185,7 @@ function buildQuestions(dataset, mode) {
       return {
         kind,
         target,
-        prompt: '¿A qué estado o entidad pertenece esta bandera?',
+        prompt: `¿A qué ${unit} pertenece esta bandera?`,
         hint: target.flag?.description || 'Observa los colores y elementos de la bandera.',
         showFlag: true,
         largeFlag: true,
@@ -185,7 +197,7 @@ function buildQuestions(dataset, mode) {
       return {
         kind,
         target,
-        prompt: '¿A qué estado o entidad pertenece este escudo de armas?',
+        prompt: `¿A qué ${unit} pertenece este escudo de armas?`,
         hint: target.coatOfArms?.description || 'Observa los elementos heráldicos del escudo.',
         showCoat: true,
         largeFlag: true,
@@ -197,7 +209,7 @@ function buildQuestions(dataset, mode) {
       return {
         kind,
         target,
-        prompt: '¿De qué estado o entidad es típica esta gastronomía?',
+        prompt: `¿De qué ${unit} es típica esta gastronomía?`,
         hint: target.gastronomy.join(' · '),
         showFlag: false,
         options: buildEntityNameOptions(dataset, target),
@@ -212,7 +224,7 @@ function buildQuestions(dataset, mode) {
       return {
         kind,
         target,
-        prompt: '¿Qué estado o entidad destaca por estos recursos y tradiciones?',
+        prompt: `¿Qué ${unit} destaca por estos recursos y tradiciones?`,
         hint: clues.join(' · '),
         showFlag: false,
         options: buildEntityNameOptions(dataset, target),
@@ -229,7 +241,7 @@ function buildQuestions(dataset, mode) {
     return {
       kind: 'regions',
       target,
-      prompt: `¿A qué región pertenece ${target.name}?`,
+      prompt: `¿A qué ${regLower} pertenece ${target.name}?`,
       hint: `Capital: ${target.capital}`,
       showFlag: Boolean(target.flag?.url),
       options: shuffle([
@@ -250,7 +262,13 @@ const KIND_LABELS = {
   resources: 'Recursos y cultura',
 };
 
-function getKindLabel(kind) {
+function getKindLabel(kind, labels) {
+  if (kind === 'coats' && labels?.coatQuizTitle) {
+    return labels.coatQuizTitle;
+  }
+  if (kind === 'regions' && labels?.regionLabelPlural) {
+    return labels.regionLabelPlural.charAt(0).toUpperCase() + labels.regionLabelPlural.slice(1);
+  }
   return KIND_LABELS[kind] || 'Quiz';
 }
 
@@ -269,6 +287,10 @@ export function mountQuizView(
   container,
   { dataset, progress, onGoHome, onOpenExplorer, onCompleteQuiz }
 ) {
+  const labels = getMapUiLabels(dataset);
+  const quizModes = getQuizModes(labels).filter(
+    (mode) => getPoolForMode(dataset, mode.id).length > 0
+  );
   let latestProgress = progress;
   let stage = 'lobby'; // 'lobby' | 'playing' | 'results'
   let activeMode = null;
@@ -290,7 +312,7 @@ export function mountQuizView(
 
   function startQuiz(modeId) {
     activeMode = modeId;
-    questions = buildQuestions(dataset, modeId);
+    questions = buildQuestions(dataset, modeId, labels);
     currentIdx = 0;
     answered = false;
     selectedAnswer = null;
@@ -421,7 +443,7 @@ export function mountQuizView(
     const accuracyPct =
       stats.totalQuestions > 0 ? Math.round((stats.totalCorrect / stats.totalQuestions) * 100) : 0;
 
-    const cardsHtml = QUIZ_MODES.map((mode) => {
+    const cardsHtml = quizModes.map((mode) => {
       const modeBest = stats.byMode?.[mode.id];
       const availableCount = getPoolForMode(dataset, mode.id).length;
       const disabled = availableCount === 0;
@@ -525,7 +547,7 @@ export function mountQuizView(
             ? `<div class="quiz-map-prompt__feedback ${isCurrentCorrect ? 'is-correct' : 'is-wrong'}">
                 <span>${
                   isCurrentCorrect
-                    ? `¡Correcto! ${escapeHtml(q.target.name)} pertenece a la ${escapeHtml(q.target.regionName)}.`
+                    ? `¡Correcto! ${escapeHtml(q.target.name)} · ${escapeHtml(q.target.regionName)}.`
                     : `No exactamente. El territorio señalado en verde es ${escapeHtml(q.target.name)}.`
                 }</span>
                 <button type="button" class="btn btn--primary btn--sm" data-action="next-question">
@@ -542,7 +564,7 @@ export function mountQuizView(
 
   function renderPlaying() {
     const q = questions[currentIdx];
-    const modeInfo = QUIZ_MODES.find((m) => m.id === activeMode);
+    const modeInfo = quizModes.find((m) => m.id === activeMode);
 
     if (q.kind === 'map-locate') {
       container.innerHTML = `
@@ -617,7 +639,7 @@ export function mountQuizView(
             </div>
 
             <article class="quiz-card">
-              <span class="badge badge--neutral">${escapeHtml(getKindLabel(q.kind))}</span>
+              <span class="badge badge--neutral">${escapeHtml(getKindLabel(q.kind, labels))}</span>
 
               ${
                 q.showCoat && q.target.coatOfArms?.url
@@ -644,7 +666,7 @@ export function mountQuizView(
               <h2 class="quiz-card__prompt">${escapeHtml(q.prompt)}</h2>
               <p class="quiz-card__hint">${
                 (q.kind === 'flags' || q.kind === 'coats') && !answered
-                  ? 'Selecciona la entidad correspondiente.'
+                  ? `Selecciona la opción correspondiente (${escapeHtml(labels.entitySingular)}).`
                   : escapeHtml(q.hint)
               }</p>
 
@@ -690,7 +712,7 @@ export function mountQuizView(
   function renderResults() {
     const total = questions.length;
     const scorePct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-    const modeInfo = QUIZ_MODES.find((m) => m.id === activeMode);
+    const modeInfo = quizModes.find((m) => m.id === activeMode);
 
     let headline = '¡Sigue explorando!';
     let toneClass = 'is-practice';

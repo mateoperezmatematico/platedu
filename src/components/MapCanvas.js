@@ -494,7 +494,7 @@ export function createMapCanvas(
           region.id
         )}">
             <span class="region-dot" style="background:${escapeHtml(region.color)}"></span>
-            <span>${escapeHtml(region.name.replace('Región ', ''))} (${count})</span>
+            <span>${escapeHtml(region.name.replace(/^Región\s+|^Subregión\s+/i, ''))} (${count})</span>
           </button>
         `;
       }),

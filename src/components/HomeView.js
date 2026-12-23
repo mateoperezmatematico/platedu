@@ -1,3 +1,5 @@
+import { MAP_CATALOG, getMapUiLabels } from '../data/catalog.js';
+
 /**
  * Escape text safely before interpolating into HTML templates.
  * @param {string} value
@@ -11,27 +13,6 @@ function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
-const UPCOMING_MAPS = [
-  {
-    id: 'suramerica',
-    title: 'América del Sur',
-    subtitle: 'Países, capitales y cordilleras suramericanas',
-    fileHint: 'src/data/suramerica.json',
-  },
-  {
-    id: 'europa',
-    title: 'Europa Política',
-    subtitle: 'Estados europeos, capitales y regiones',
-    fileHint: 'src/data/europa.json',
-  },
-  {
-    id: 'mundo',
-    title: 'Geografía Universal',
-    subtitle: 'Continentes, océanos y división política mundial',
-    fileHint: 'src/data/mundo.json',
-  },
-];
-
 /**
  * Render general country overview section on the Home screen when provided by the dataset.
  * @param {object | undefined} overview
@@ -39,16 +20,18 @@ const UPCOMING_MAPS = [
 function renderCountryOverview(overview) {
   if (!overview) return '';
 
-  const keyFacts = [
-    { label: 'Capital federal', value: overview.capital },
-    { label: 'Superficie total', value: `${Number(overview.surfaceKm2).toLocaleString('es-VE')} km²` },
-    { label: 'Población aprox.', value: overview.populationApprox },
-    { label: 'División territorial', value: overview.politicalDivision },
-    { label: 'Cumbre más alta', value: overview.highestPeak },
-    { label: 'Río principal', value: overview.mainRiver },
-    { label: 'Idiomas y moneda', value: `${overview.officialLanguage} · ${overview.currency}` },
-    { label: 'Independencia', value: overview.independence },
-  ];
+  const keyFacts = Array.isArray(overview.keyFacts)
+    ? overview.keyFacts
+    : [
+        { label: 'Capital federal', value: overview.capital },
+        { label: 'Superficie total', value: `${Number(overview.surfaceKm2).toLocaleString('es-VE')} km²` },
+        { label: 'Población aprox.', value: overview.populationApprox },
+        { label: 'División territorial', value: overview.politicalDivision },
+        { label: 'Cumbre más alta', value: overview.highestPeak },
+        { label: 'Río principal', value: overview.mainRiver },
+        { label: 'Idiomas y moneda', value: `${overview.officialLanguage} · ${overview.currency}` },
+        { label: 'Independencia', value: overview.independence },
+      ];
 
   const factsHtml = keyFacts
     .map(
@@ -79,6 +62,16 @@ function renderCountryOverview(overview) {
     .join('');
 
   const natSym = overview.nationalSymbols || {};
+  const symbolsItems = Array.isArray(overview.symbolsItems)
+    ? overview.symbolsItems
+    : [
+        { label: 'Himno Nacional', value: natSym.anthem },
+        { label: 'Árbol Nacional', value: natSym.tree },
+        { label: 'Flor Nacional', value: natSym.flower },
+        { label: 'Ave Nacional', value: natSym.bird },
+      ];
+  const symbolsCardTitle = overview.symbolsCardTitle || '🌺 Símbolos Patrios y Naturales';
+  const overviewEyebrow = overview.eyebrow || 'Ficha País · Información General';
   const borders = overview.borders || {};
   const highlights = Array.isArray(overview.highlights) ? overview.highlights : [];
 
@@ -86,7 +79,7 @@ function renderCountryOverview(overview) {
     <section class="country-overview-card" aria-labelledby="country-overview-heading">
       <div class="country-overview__header">
         <div class="country-overview__intro">
-          <span class="eyebrow">Ficha País · Información General</span>
+          <span class="eyebrow">${escapeHtml(overviewEyebrow)}</span>
           <h2 id="country-overview-heading" class="section-title">${escapeHtml(overview.officialName)}</h2>
           <p class="country-overview__summary">${escapeHtml(overview.summary)}</p>
         </div>
@@ -97,12 +90,14 @@ function renderCountryOverview(overview) {
 
       <div class="country-pillars-grid">
         <article class="country-pillar-card country-pillar-card--symbols">
-          <h3 class="country-pillar-card__title">🌺 Símbolos Patrios y Naturales</h3>
+          <h3 class="country-pillar-card__title">${escapeHtml(symbolsCardTitle)}</h3>
           <ul class="country-pillar-list">
-            <li><strong>Himno Nacional:</strong> ${escapeHtml(natSym.anthem)}</li>
-            <li><strong>Árbol Nacional:</strong> ${escapeHtml(natSym.tree)}</li>
-            <li><strong>Flor Nacional:</strong> ${escapeHtml(natSym.flower)}</li>
-            <li><strong>Ave Nacional:</strong> ${escapeHtml(natSym.bird)}</li>
+            ${symbolsItems
+              .map(
+                (item) =>
+                  `<li><strong>${escapeHtml(item.label)}:</strong> ${escapeHtml(item.value)}</li>`
+              )
+              .join('')}
           </ul>
         </article>
 
@@ -143,8 +138,22 @@ function renderCountryOverview(overview) {
  */
 export function renderHomeView(
   container,
-  { dataset, progress, pwaState, onOpenExplorer, onOpenQuiz, onResetProgress, onInstallApp }
+  {
+    dataset,
+    progress,
+    activeMapId = dataset.id,
+    catalog = MAP_CATALOG,
+    pwaState,
+    onSelectMap,
+    onOpenMapExplorer,
+    onOpenMapQuiz,
+    onOpenExplorer,
+    onOpenQuiz,
+    onResetProgress,
+    onInstallApp,
+  }
 ) {
+  const labels = getMapUiLabels(dataset);
   const totalEntities = dataset.entities.length;
   const exploredSet = new Set(progress.exploredIds);
   const exploredCount = dataset.entities.filter((e) => exploredSet.has(e.id)).length;
@@ -168,18 +177,68 @@ export function renderHomeView(
     })
     .join('');
 
-  const upcomingCardsHtml = UPCOMING_MAPS.map(
-    (item) => `
-      <article class="catalog-card catalog-card--upcoming" aria-disabled="true">
-        <div class="catalog-card__top">
-          <span class="badge badge--muted">Próximamente · Fase 3</span>
-          <code class="file-chip">${escapeHtml(item.fileHint)}</code>
-        </div>
-        <h3 class="catalog-card__title">${escapeHtml(item.title)}</h3>
-        <p class="catalog-card__desc">${escapeHtml(item.subtitle)}</p>
-      </article>
-    `
-  ).join('');
+  const availableMaps = catalog.filter((m) => m.available);
+  const nationalMaps = availableMaps.filter((m) => m.group === 'nacional');
+  const universalMaps = availableMaps.filter((m) => m.group !== 'nacional');
+
+  const renderSwitchBtn = (mod) => `
+    <button
+      type="button"
+      class="map-switcher__btn ${mod.id === activeMapId ? 'is-active' : ''}"
+      data-switch-map="${escapeHtml(mod.id)}"
+      aria-pressed="${mod.id === activeMapId}"
+    >
+      <span>${escapeHtml(mod.tabLabel)}</span>
+      <span class="map-switcher__tag">${escapeHtml(mod.badge)}</span>
+    </button>
+  `;
+
+  const switcherHtml = `
+    <div class="map-switcher-groups">
+      ${
+        nationalMaps.length
+          ? `<div class="map-switcher-group">
+              <span class="map-switcher-group__label">Geografía Nacional</span>
+              <div class="map-switcher map-switcher--compact">${nationalMaps.map(renderSwitchBtn).join('')}</div>
+            </div>`
+          : ''
+      }
+      ${
+        universalMaps.length
+          ? `<div class="map-switcher-group">
+              <span class="map-switcher-group__label">Geografía Universal (6 continentes · 196 países)</span>
+              <div class="map-switcher">${universalMaps.map(renderSwitchBtn).join('')}</div>
+            </div>`
+          : ''
+      }
+    </div>
+  `;
+
+  const availableCardsHtml = availableMaps
+    .map((mod) => {
+      const isCurrent = mod.id === activeMapId;
+      return `
+        <article class="catalog-card ${isCurrent ? 'catalog-card--active' : 'catalog-card--ready'}">
+          <div class="catalog-card__top">
+            <span class="badge ${isCurrent ? 'badge--success' : 'badge--neutral'}">${
+              isCurrent ? 'Activo ahora' : 'Disponible'
+            }</span>
+            <code class="file-chip">${escapeHtml(mod.fileHint)}</code>
+          </div>
+          <h3 class="catalog-card__title">${escapeHtml(mod.title)}</h3>
+          <p class="catalog-card__desc">${escapeHtml(mod.subtitle)}</p>
+          <div class="catalog-card__footer catalog-card__footer--split">
+            <button type="button" class="btn btn--primary btn--sm" data-open-map-explorer="${escapeHtml(mod.id)}">
+              Explorador
+            </button>
+            <button type="button" class="btn btn--secondary btn--sm" data-open-map-quiz="${escapeHtml(mod.id)}">
+              🎯 Quizes
+            </button>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
 
   container.innerHTML = `
     <div class="home-shell">
@@ -212,18 +271,18 @@ export function renderHomeView(
       </div>
 
       <main class="home-main">
+        <nav aria-label="Cambiar entre Geografía Nacional y Geografía Universal">
+          ${switcherHtml}
+        </nav>
+
         <section class="hero-card">
           <div class="hero-card__content">
-            <span class="eyebrow">Geografía Nacional · Modo Explorador</span>
-            <h1 class="hero-card__title">Explora la geografía de Venezuela</h1>
-            <p class="hero-card__subtitle">
-              Recorre el mapa interactivo de los <strong>23 estados</strong>, el <strong>Distrito Capital</strong>
-              y las <strong>Dependencias Federales</strong>. Consulta estado, capital, región, clima, recursos
-              naturales, gastronomía típica y tradiciones directamente desde tu navegador.
-            </p>
+            <span class="eyebrow">${escapeHtml(labels.heroEyebrow)}</span>
+            <h1 class="hero-card__title">${escapeHtml(labels.heroTitle)}</h1>
+            <p class="hero-card__subtitle">${labels.heroSubtitle}</p>
             <div class="hero-card__actions">
               <button type="button" class="btn btn--primary btn--lg" data-action="start-explorer">
-                <span>Explorar Mapa de Venezuela</span>
+                <span>${escapeHtml(labels.exploreCta)}</span>
                 <span aria-hidden="true">→</span>
               </button>
               <button type="button" class="btn btn--secondary btn--lg" data-action="open-quiz">
@@ -250,7 +309,7 @@ export function renderHomeView(
           </div>
         </section>
 
-        ${renderCountryOverview(dataset.countryOverview)}
+        ${dataset.mode === 'universal-basic' ? '' : renderCountryOverview(dataset.countryOverview)}
 
         <section class="progress-card" aria-labelledby="progress-heading">
           <div class="progress-card__header">
@@ -274,7 +333,9 @@ export function renderHomeView(
 
           <div class="progress-meter">
             <div class="progress-meter__labels">
-              <span><strong>${exploredCount}</strong> de <strong>${totalEntities}</strong> entidades exploradas</span>
+              <span><strong>${exploredCount}</strong> de <strong>${totalEntities}</strong> ${escapeHtml(labels.entityPlural)} ${
+                labels.entityPlural === 'países' ? 'explorados' : 'exploradas'
+              }</span>
               <span class="progress-meter__pct">${progressPct}%</span>
             </div>
             <div
@@ -290,7 +351,9 @@ export function renderHomeView(
 
           <div class="stats-grid">
             <div class="stat-box">
-              <span class="stat-box__label">Regiones visitadas</span>
+              <span class="stat-box__label">${escapeHtml(
+                labels.regionLabelPlural.charAt(0).toUpperCase() + labels.regionLabelPlural.slice(1)
+              )} visitadas</span>
               <span class="stat-box__value">${discoveredRegions} <small>/ ${dataset.regions.length}</small></span>
             </div>
             <div class="stat-box">
@@ -325,28 +388,35 @@ export function renderHomeView(
           </div>
 
           <div class="catalog-grid">
-            <article class="catalog-card catalog-card--active">
-              <div class="catalog-card__top">
-                <span class="badge badge--success">Disponible</span>
-                <code class="file-chip">src/data/venezuela.json</code>
-              </div>
-              <h3 class="catalog-card__title">${escapeHtml(dataset.title)}</h3>
-              <p class="catalog-card__desc">${escapeHtml(dataset.subtitle)} · ${dataset.regions.length} regiones.</p>
-              <div class="catalog-card__footer catalog-card__footer--split">
-                <button type="button" class="btn btn--primary btn--sm" data-action="start-explorer">
-                  Explorador
-                </button>
-                <button type="button" class="btn btn--secondary btn--sm" data-action="open-quiz">
-                  🎯 Quizes
-                </button>
-              </div>
-            </article>
-            ${upcomingCardsHtml}
+            ${availableCardsHtml}
           </div>
         </section>
       </main>
     </div>
   `;
+
+  container.querySelectorAll('[data-switch-map]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-switch-map');
+      if (id && onSelectMap) onSelectMap(id);
+    });
+  });
+
+  container.querySelectorAll('[data-open-map-explorer]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-open-map-explorer');
+      if (onOpenMapExplorer) onOpenMapExplorer(id);
+      else onOpenExplorer(null);
+    });
+  });
+
+  container.querySelectorAll('[data-open-map-quiz]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-open-map-quiz');
+      if (onOpenMapQuiz) onOpenMapQuiz(id);
+      else onOpenQuiz();
+    });
+  });
 
   container.querySelectorAll('[data-action="start-explorer"]').forEach((el) => {
     el.addEventListener('click', () => onOpenExplorer(null));

@@ -15,8 +15,30 @@ import { renderHomeView } from './components/HomeView.js';
 import { createMapCanvas } from './components/MapCanvas.js';
 import { renderInfoPanel } from './components/InfoPanel.js';
 import { mountQuizView } from './components/QuizView.js';
+import { MAP_CATALOG, getMapUiLabels } from './data/catalog.js';
 
 const DEFAULT_MAP_ID = 'venezuela';
+const ACTIVE_MAP_STORAGE_KEY = 'platedu_geo_active_map_v1';
+
+function readInitialMapId() {
+  try {
+    const saved = window.localStorage.getItem(ACTIVE_MAP_STORAGE_KEY);
+    if (saved && MAP_CATALOG.some((m) => m.id === saved && m.available)) {
+      return saved;
+    }
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+  return DEFAULT_MAP_ID;
+}
+
+function saveActiveMapId(mapId) {
+  try {
+    window.localStorage.setItem(ACTIVE_MAP_STORAGE_KEY, mapId);
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+}
 
 /**
  * Escape text safely for HTML insertion.
@@ -34,10 +56,10 @@ function escapeHtml(value) {
 const appRoot = document.getElementById('app');
 
 const state = {
-  mapId: DEFAULT_MAP_ID,
-  view: 'home', // 'home' | 'explorer'
+  mapId: readInitialMapId(),
+  view: 'home', // 'home' | 'explorer' | 'quiz'
   dataset: null,
-  progress: getMapProgress(DEFAULT_MAP_ID),
+  progress: getMapProgress(readInitialMapId()),
   selectedId: null,
   activeRegionId: 'all',
   searchQuery: '',
@@ -71,6 +93,37 @@ function renderError(message) {
   appRoot.querySelector('[data-action="retry-load"]')?.addEventListener('click', bootstrap);
 }
 
+async function switchMap(nextMapId, targetView = 'home') {
+  const entry = MAP_CATALOG.find((m) => m.id === nextMapId && m.available);
+  if (!entry) return;
+
+  if (nextMapId === state.mapId && state.dataset) {
+    if (targetView === 'explorer') openExplorer(null);
+    else if (targetView === 'quiz') openQuiz();
+    else renderHome();
+    return;
+  }
+
+  explorerRefs?.mapController?.destroy?.();
+  explorerRefs = null;
+  state.mapId = nextMapId;
+  saveActiveMapId(nextMapId);
+  state.selectedId = null;
+  state.activeRegionId = 'all';
+  state.searchQuery = '';
+  renderLoading();
+
+  try {
+    state.dataset = await loadMapDataset(nextMapId);
+    state.progress = getMapProgress(nextMapId);
+    if (targetView === 'explorer') openExplorer(null);
+    else if (targetView === 'quiz') openQuiz();
+    else renderHome();
+  } catch (err) {
+    renderError(err instanceof Error ? err.message : 'Error inesperado al cargar el mapa.');
+  }
+}
+
 function renderHome() {
   explorerRefs?.mapController?.destroy?.();
   explorerRefs = null;
@@ -79,7 +132,12 @@ function renderHome() {
   renderHomeView(appRoot, {
     dataset: state.dataset,
     progress: state.progress,
+    activeMapId: state.mapId,
+    catalog: MAP_CATALOG,
     pwaState: getPwaInstallState(),
+    onSelectMap: (nextMapId) => switchMap(nextMapId, 'home'),
+    onOpenMapExplorer: (nextMapId) => switchMap(nextMapId || state.mapId, 'explorer'),
+    onOpenMapQuiz: (nextMapId) => switchMap(nextMapId || state.mapId, 'quiz'),
     onOpenExplorer: (resumeEntityId) => {
       openExplorer(resumeEntityId);
     },
@@ -140,6 +198,7 @@ function openExplorer(initialEntityId = null) {
 
 function mountExplorerShell() {
   document.body.classList.add('is-explorer-mode');
+  const labels = getMapUiLabels(state.dataset);
 
   const regionOptions = state.dataset.regions
     .map((region) => {
@@ -157,16 +216,16 @@ function mountExplorerShell() {
             <span>Inicio</span>
           </button>
           <div class="explorer-title-group">
-            <h1 class="explorer-title">Venezuela</h1>
+            <h1 class="explorer-title">${escapeHtml(labels.explorerTitle)}</h1>
             <span class="explorer-subtitle">Modo Explorador</span>
           </div>
         </div>
 
         <div class="explorer-header__controls">
           <div class="region-select-wrap">
-            <label class="sr-only" for="region-filter-select">Filtrar por región</label>
+            <label class="sr-only" for="region-filter-select">Filtrar por ${escapeHtml(labels.regionLabel.toLowerCase())}</label>
             <select id="region-filter-select" class="region-select">
-              <option value="all">Todas las regiones (${state.dataset.entities.length})</option>
+              <option value="all">Todas las ${escapeHtml(labels.regionLabelPlural)} (${state.dataset.entities.length})</option>
               ${regionOptions}
             </select>
           </div>
@@ -184,7 +243,7 @@ function mountExplorerShell() {
       </header>
 
       <main class="explorer-body">
-        <section class="map-pane" aria-label="Mapa SVG interactivo de Venezuela"></section>
+        <section class="map-pane" aria-label="${escapeHtml(labels.mapAriaLabel)}"></section>
         <aside class="info-panel" aria-label="Ficha geográfica del territorio"></aside>
       </main>
     </div>

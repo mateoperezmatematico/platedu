@@ -1,29 +1,30 @@
-# PlatEdu Geo · Atlas Interactivo de Venezuela
+# PlatEdu Geo · Atlas Interactivo (Venezuela y Geografía Universal)
 
-> **Nota para quien llega por primera vez:** Esta carpeta contiene el código fuente y las imágenes de una **página web educativa de geografía de Venezuela**. No necesitas conocimientos técnicos ni programación para abrirla o usarla.
+> **Nota para quien llega por primera vez:** Esta carpeta contiene el código fuente y las imágenes de una **página web educativa e instalable (PWA)** con dos secciones: **Geografía Nacional (Venezuela)** y **Geografía Universal (6 continentes, 195 países soberanos)**. No necesitas conocimientos técnicos ni programación para abrirla o usarla.
 
 ---
 
 ## ¿Qué es PlatEdu Geo?
 
-**PlatEdu Geo** es un atlas interactivo gratuito diseñado para aprender sobre Venezuela desde el navegador web (en computadora, tablet o teléfono móvil):
+**PlatEdu Geo** es un atlas interactivo gratuito diseñado para aprender geografía desde el navegador o como App instalada (en computadora, tablet o teléfono móvil):
 
 - **Sin registros ni contraseñas:** entras directo a explorar y jugar, sin crear cuentas.
-- **Sin base de datos externa:** tu avance (estados visitados, favoritos y puntuaciones de quizes) se guarda automáticamente en tu propio navegador.
+- **Sin base de datos externa:** tu avance (territorios visitados, favoritos y puntuaciones de quizes) se guarda automáticamente en tu propio navegador, de forma independiente para cada mapa.
+- **Banderas oficiales de Wikimedia Commons:** los **196 países y territorios** de Geografía Universal usan sus banderas `.svg` oficiales descargadas de Wikimedia Commons (junto a copias ligeras `.webp` para carga instantánea).
 - **Diseño adaptable:** se ajusta tanto a pantallas grandes de PC (panel lateral) como a teléfonos (panel inferior deslizable).
 
 ---
 
 ## ¿Qué puedes hacer dentro de la plataforma?
 
-1. **Pantalla de Inicio y Ficha País**
-   - Presenta información general de la **República Bolivariana de Venezuela**: Bandera Nacional, Escudo Nacional, capital, superficie, población aproximada, símbolos patrios y naturales (Araguaney, Orquídea, Turpial, Himno Nacional), límites geográficos y datos destacados.
-   - Muestra un resumen en tiempo real de tu progreso local.
+1. **Geografía Nacional · 🇻🇪 Venezuela (Ficha completa)**
+   - Recorre los **23 estados**, el **Distrito Capital** y las **Dependencias Federales** con **bandera, escudo de armas, capital, región, clima, recursos naturales, gastronomía típica y tradiciones**.
+   - Incluye **8 modos de quiz** y Ficha País en la pantalla de inicio.
 
-2. **Modo Explorador (Mapa Interactivo)**
-   - Recorre un mapa interactivo de los **23 estados**, el **Distrito Capital** y las **Dependencias Federales**.
-   - Al tocar o hacer clic en cualquier territorio verás su ficha completa: **bandera, escudo de armas, capital, región, superficie, población, gentilicio, relieve, clima y bioma, hitos destacados, recursos naturales, gastronomía típica y tradiciones culturales**.
-   - Incluye zoom, filtros por región y un buscador donde puedes escribir el nombre de un estado, capital, plato típico o recurso (por ejemplo: *«pisca»* o *«cacao»*).
+2. **Geografía Universal · 6 Continentes (196 países y territorios, simple y directo)**
+   - Cambia en un clic entre **🌎 América del Sur (12)**, **🧭 Norte, Centroamérica y Caribe (23)**, **🌍 Europa (45)**, **🌍 África (54)**, **🌏 Asia (48)** y **🦘 Oceanía (14)**.
+   - Cada ficha muestra únicamente lo esencial: **país, ubicación (mapa + subregión), bandera oficial (Wikimedia Commons) y capital**.
+   - Incluye **5 modos de quiz** enfocados: *Ubica en el Mapa*, *Capitales*, *Banderas*, *Subregiones* y *Reto Mixto*.
 
 3. **Modo Quizes (Juegos de Preguntas)**
    - **8 modalidades** para practicar de forma divertida:
@@ -78,10 +79,10 @@ npm run dev
 | **`iniciar-servidor.bat`** | Acceso directo alternativo en Windows para encender el servidor con Python. |
 | **`serve.py`** | Programa en Python que hace visible la página en tu navegador y en tu Wi-Fi local (con compresión rápida). |
 | **`actualizar-github.bat`** | Acceso directo en Windows para guardar y subir cambios nuevos al repositorio en GitHub. |
-| **`src/data/venezuela.json`** | Archivo de texto estructurado donde viven **todos los datos** (estados, capitales, gastronomía, recursos, clima, textos y coordenadas del mapa). Está separado del diseño para poder añadir mapas de otros países o del mundo en el futuro. |
-| **`src/data/venezuela.data.js`** | Copia de respaldo de `venezuela.json` para que el atlas nunca falle si cambia o se corta la conexión a internet. |
-| **`src/assets/flags/venezuela/`** | Banderas de Venezuela y sus entidades. |
-| **`src/assets/coats/venezuela/`** | Escudos de armas nacionales y regionales. |
+| **`src/data/catalog.js`** | Catálogo de los 7 módulos activos (Venezuela + los 6 continentes de Geografía Universal). |
+| **`src/data/*.json` / `*.data.js`** | Datos y mapas SVG desacoplados (`venezuela`, `suramerica`, `norte-centro-america`, `europa`, `africa`, `asia`, `oceania`) con copia de respaldo offline. |
+| **`src/assets/flags/world/`** | Las **196 banderas `.svg` oficiales de Wikimedia Commons** y sus copias ligeras `.webp` para Geografía Universal. |
+| **`src/assets/flags/venezuela/` y `coats/venezuela/`** | Banderas y escudos de Venezuela y sus entidades regionales (`.svg` originales + `.webp`). |
 | **`src/components/`** | Piezas visuales de la web (`HomeView.js` para Inicio, `MapCanvas.js` para el mapa, `InfoPanel.js` para la ficha de cada estado y `QuizView.js` para los quizes). |
 | **`src/styles/main.css`** | Colores, tipografía, botones y adaptación automática a pantallas móviles y de escritorio. |
 | **`sw.js`** | Sistema de memoria temporal (*Service Worker*) que permite abrir partes de la página incluso con mala conexión. |

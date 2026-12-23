@@ -1,3 +1,5 @@
+import { getMapUiLabels } from '../data/catalog.js';
+
 /**
  * Escape text safely before interpolating into HTML templates.
  * @param {string} value
@@ -85,6 +87,8 @@ export function renderInfoPanel(container, state) {
     onToggleSheet,
   } = state;
 
+  const isBasicUniversal = dataset.mode === 'universal-basic';
+  const labels = getMapUiLabels(dataset);
   const exploredSet = new Set(exploredIds);
   const favoriteSet = new Set(favorites);
   const selectedEntity = selectedId ? dataset.entityById.get(selectedId) : null;
@@ -105,7 +109,7 @@ export function renderInfoPanel(container, state) {
       ...(Array.isArray(entity.landmarks) ? entity.landmarks : []),
     ].join(' ');
     const haystack = normalizeText(
-      `${entity.name} ${entity.capital} ${entity.regionName} ${extraTerms}`
+      `${entity.name} ${entity.capital} ${entity.regionName} ${entity.locationText || ''} ${extraTerms}`
     );
     return haystack.includes(queryNorm);
   });
@@ -167,7 +171,7 @@ export function renderInfoPanel(container, state) {
           <div class="sheet-bar__summary">
             <div class="sheet-bar__text">
               <strong class="sheet-bar__title">Modo Explorador</strong>
-              <span class="sheet-bar__sub">Toca un estado en el mapa para ver su ficha</span>
+              <span class="sheet-bar__sub">Toca un ${escapeHtml(labels.entitySingular)} en el mapa para ver su ficha</span>
             </div>
           </div>
           <span class="sheet-bar__cta">
@@ -177,111 +181,9 @@ export function renderInfoPanel(container, state) {
       </div>
     `;
 
-  const cardBodyHtml = selectedEntity
-    ? `
-      <div class="entity-card">
-        <div class="entity-card__badges">
-          <span class="badge badge--neutral">${escapeHtml(selectedEntity.type)}</span>
-          <span class="badge badge--code">${escapeHtml(selectedEntity.isoCode)}</span>
-          ${
-            exploredSet.has(selectedEntity.id)
-              ? '<span class="badge badge--success">✓ Explorado</span>'
-              : ''
-          }
-        </div>
-
-        <div class="entity-card__actions-row">
-          <button
-            type="button"
-            class="btn btn--ghost btn--xs"
-            data-action="focus-entity"
-            title="Acercar en el mapa"
-          >
-            🔍 Acercar en el mapa
-          </button>
-          <button
-            type="button"
-            class="btn btn--ghost btn--xs ${favoriteSet.has(selectedEntity.id) ? 'is-favorited' : ''}"
-            data-action="toggle-favorite"
-            aria-pressed="${favoriteSet.has(selectedEntity.id)}"
-          >
-            ${favoriteSet.has(selectedEntity.id) ? '★ Favorito' : '☆ Guardar'}
-          </button>
-        </div>
-
-        <section class="basic-facts" aria-label="Ficha básica territorial">
-          <div class="fact-tile fact-tile--primary">
-            <div class="fact-primary-row">
-              <div class="entity-emblems-row">
-                ${
-                  selectedEntity.flag?.url
-                    ? `<div class="entity-flag-box" title="${escapeHtml(selectedEntity.flag.alt || 'Bandera')}">
-                        <img
-                          class="entity-flag-img"
-                          src="${escapeHtml(selectedEntity.flag.url)}"
-                          alt="${escapeHtml(selectedEntity.flag.alt || `Bandera de ${selectedEntity.name}`)}"
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      </div>`
-                    : ''
-                }
-                ${
-                  selectedEntity.coatOfArms?.url
-                    ? `<div class="entity-coat-box" title="${escapeHtml(selectedEntity.coatOfArms.alt || 'Escudo')}">
-                        <img
-                          class="entity-coat-img"
-                          src="${escapeHtml(selectedEntity.coatOfArms.url)}"
-                          alt="${escapeHtml(selectedEntity.coatOfArms.alt || `Escudo de ${selectedEntity.name}`)}"
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      </div>`
-                    : ''
-                }
-              </div>
-              <div class="fact-primary-text">
-                <span class="fact-tile__label">Estado / Entidad</span>
-                <h2 class="fact-tile__value fact-tile__value--hero">${escapeHtml(selectedEntity.name)}</h2>
-              </div>
-            </div>
-            ${
-              selectedEntity.flag?.description || selectedEntity.coatOfArms?.description
-                ? `<div class="entity-emblem-captions">
-                    ${
-                      selectedEntity.flag?.description
-                        ? `<p class="entity-flag-caption"><strong>Bandera:</strong> ${escapeHtml(
-                            selectedEntity.flag.description
-                          )}</p>`
-                        : ''
-                    }
-                    ${
-                      selectedEntity.coatOfArms?.description
-                        ? `<p class="entity-flag-caption"><strong>Escudo:</strong> ${escapeHtml(
-                            selectedEntity.coatOfArms.description
-                          )}</p>`
-                        : ''
-                    }
-                  </div>`
-                : ''
-            }
-          </div>
-
-          <div class="basic-facts__pair">
-            <div class="fact-tile">
-              <span class="fact-tile__label">Capital</span>
-              <p class="fact-tile__value">${escapeHtml(selectedEntity.capital)}</p>
-            </div>
-            <div class="fact-tile">
-              <span class="fact-tile__label">Región</span>
-              <p class="fact-tile__value fact-tile__region">
-                <span class="region-dot" style="background:${escapeHtml(selectedRegion?.color || '#0f4c81')}"></span>
-                <span>${escapeHtml(selectedEntity.regionName)}</span>
-              </p>
-            </div>
-          </div>
-        </section>
-
+  const extraFactsHtml =
+    !isBasicUniversal && selectedEntity
+      ? `
         <section class="extra-facts" aria-label="Datos geográficos complementarios">
           <div class="meta-grid">
             <div class="meta-item">
@@ -348,6 +250,121 @@ export function renderInfoPanel(container, state) {
             items: selectedEntity.traditions,
           })}
         </section>
+      `
+      : '';
+
+  const cardBodyHtml = selectedEntity
+    ? `
+      <div class="entity-card">
+        <div class="entity-card__badges">
+          ${selectedEntity.type ? `<span class="badge badge--neutral">${escapeHtml(selectedEntity.type)}</span>` : ''}
+          <span class="badge badge--code">${escapeHtml(selectedEntity.isoCode)}</span>
+          ${
+            exploredSet.has(selectedEntity.id)
+              ? '<span class="badge badge--success">✓ Explorado</span>'
+              : ''
+          }
+        </div>
+
+        <div class="entity-card__actions-row">
+          <button
+            type="button"
+            class="btn btn--ghost btn--xs"
+            data-action="focus-entity"
+            title="Acercar en el mapa"
+          >
+            🔍 Acercar en el mapa
+          </button>
+          <button
+            type="button"
+            class="btn btn--ghost btn--xs ${favoriteSet.has(selectedEntity.id) ? 'is-favorited' : ''}"
+            data-action="toggle-favorite"
+            aria-pressed="${favoriteSet.has(selectedEntity.id)}"
+          >
+            ${favoriteSet.has(selectedEntity.id) ? '★ Favorito' : '☆ Guardar'}
+          </button>
+        </div>
+
+        <section class="basic-facts" aria-label="Ficha básica territorial">
+          <div class="fact-tile fact-tile--primary">
+            <div class="fact-primary-row">
+              <div class="entity-emblems-row">
+                ${
+                  selectedEntity.flag?.url
+                    ? `<div class="entity-flag-box ${isBasicUniversal ? 'entity-flag-box--solo' : ''}" title="${escapeHtml(selectedEntity.flag.alt || 'Bandera')}">
+                        <img
+                          class="entity-flag-img"
+                          src="${escapeHtml(selectedEntity.flag.url)}"
+                          alt="${escapeHtml(selectedEntity.flag.alt || `Bandera de ${selectedEntity.name}`)}"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>`
+                    : ''
+                }
+                ${
+                  !isBasicUniversal && selectedEntity.coatOfArms?.url
+                    ? `<div class="entity-coat-box" title="${escapeHtml(selectedEntity.coatOfArms.alt || 'Escudo')}">
+                        <img
+                          class="entity-coat-img"
+                          src="${escapeHtml(selectedEntity.coatOfArms.url)}"
+                          alt="${escapeHtml(selectedEntity.coatOfArms.alt || `Escudo de ${selectedEntity.name}`)}"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>`
+                    : ''
+                }
+              </div>
+              <div class="fact-primary-text">
+                <span class="fact-tile__label">${escapeHtml(labels.entitySingularCap)}</span>
+                <h2 class="fact-tile__value fact-tile__value--hero">${escapeHtml(selectedEntity.name)}</h2>
+              </div>
+            </div>
+            ${
+              !isBasicUniversal && (selectedEntity.flag?.description || selectedEntity.coatOfArms?.description)
+                ? `<div class="entity-emblem-captions">
+                    ${
+                      selectedEntity.flag?.description
+                        ? `<p class="entity-flag-caption"><strong>Bandera:</strong> ${escapeHtml(
+                            selectedEntity.flag.description
+                          )}</p>`
+                        : ''
+                    }
+                    ${
+                      selectedEntity.coatOfArms?.description
+                        ? `<p class="entity-flag-caption"><strong>Escudo:</strong> ${escapeHtml(
+                            selectedEntity.coatOfArms.description
+                          )}</p>`
+                        : ''
+                    }
+                  </div>`
+                : isBasicUniversal && selectedEntity.flag?.wikimediaFile
+                ? `<p class="symbol-source-note">Bandera ${escapeHtml(selectedEntity.id)}.svg · Wikimedia Commons</p>`
+                : ''
+            }
+          </div>
+
+          <div class="basic-facts__pair">
+            <div class="fact-tile">
+              <span class="fact-tile__label">Capital</span>
+              <p class="fact-tile__value">${escapeHtml(selectedEntity.capital)}</p>
+            </div>
+            <div class="fact-tile">
+              <span class="fact-tile__label">${escapeHtml(labels.regionLabel)}</span>
+              <p class="fact-tile__value fact-tile__region">
+                <span class="region-dot" style="background:${escapeHtml(selectedRegion?.color || '#0f4c81')}"></span>
+                <span>${escapeHtml(
+                  isBasicUniversal
+                    ? selectedEntity.locationText || selectedEntity.regionName
+                    : selectedEntity.regionName
+                )}</span>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        ${extraFactsHtml}
 
         <div class="entity-nav">
           <button
@@ -382,26 +399,34 @@ export function renderInfoPanel(container, state) {
               <div class="empty-prompt__icon" aria-hidden="true">🗺️</div>
               <h2 class="empty-prompt__title">Explora un territorio</h2>
               <p class="empty-prompt__text">
-                Haz clic o toca cualquier estado en el mapa para abrir su <strong>ficha básica</strong>
-                (estado, capital y región), o selecciónalo desde el listado:
+                Haz clic o toca cualquier ${escapeHtml(labels.entitySingular)} en el mapa para abrir su <strong>ficha básica</strong>
+                (${escapeHtml(labels.entitySingular)}, capital y ${escapeHtml(labels.regionLabel.toLowerCase())}), o selecciónalo desde el listado:
               </p>
             </div>`
           : ''
       }
 
       <div class="directory-search">
-        <label class="sr-only" for="entity-search-input">Buscar estado, capital, plato o recurso</label>
+        <label class="sr-only" for="entity-search-input">${
+          isBasicUniversal
+            ? 'Buscar país, capital o ubicación'
+            : `Buscar ${escapeHtml(labels.entitySingular)}, capital, plato o recurso`
+        }</label>
         <input
           id="entity-search-input"
           type="search"
           class="search-input"
-          placeholder="Buscar estado, capital, plato o recurso..."
+          placeholder="${
+            isBasicUniversal
+              ? 'Buscar país, capital o ubicación...'
+              : `Buscar ${escapeHtml(labels.entitySingular)}, capital, plato o recurso...`
+          }"
           value="${escapeHtml(searchQuery)}"
           autocomplete="off"
         />
       </div>
 
-      <ul class="entity-list" aria-label="Listado de entidades">
+      <ul class="entity-list" aria-label="Listado de ${escapeHtml(labels.entityPlural)}">
         ${
           visibleEntities.length > 0
             ? visibleEntities
@@ -423,7 +448,7 @@ export function renderInfoPanel(container, state) {
                             : ''
                         }
                         ${
-                          entity.coatOfArms?.url
+                          !isBasicUniversal && entity.coatOfArms?.url
                             ? `<img class="entity-list__coat" src="${escapeHtml(entity.coatOfArms.url)}" alt="" loading="lazy" decoding="async" />`
                             : ''
                         }
@@ -431,7 +456,7 @@ export function renderInfoPanel(container, state) {
                         <span class="entity-list__main">
                           <span class="entity-list__name">${escapeHtml(entity.name)}</span>
                           <span class="entity-list__meta">${escapeHtml(entity.capital)} · ${escapeHtml(
-                    entity.regionName.replace('Región ', '')
+                    entity.regionName.replace(/^Región\s+|^Subregión\s+/i, '')
                   )}</span>
                         </span>
                         <span class="entity-list__status">
@@ -469,7 +494,7 @@ export function renderInfoPanel(container, state) {
         data-panel-tab="list"
         aria-selected="${showDirectory}"
       >
-        Estados (${visibleEntities.length})
+        ${escapeHtml(labels.entityPluralCap)} (${visibleEntities.length})
       </button>
     </div>
     <div class="panel-scroll">
