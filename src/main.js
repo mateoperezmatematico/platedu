@@ -388,6 +388,23 @@ async function bootstrap() {
     state.progress = getMapProgress(state.mapId);
     renderHome();
   } catch (err) {
+    if (state.mapId !== DEFAULT_MAP_ID) {
+      try {
+        state.mapId = DEFAULT_MAP_ID;
+        saveActiveMapId(DEFAULT_MAP_ID);
+        state.dataset = await loadMapDataset(DEFAULT_MAP_ID);
+        state.progress = getMapProgress(DEFAULT_MAP_ID);
+        renderHome();
+        return;
+      } catch (fallbackErr) {
+        renderError(
+          fallbackErr instanceof Error
+            ? fallbackErr.message
+            : 'Error inesperado al cargar los datos.'
+        );
+        return;
+      }
+    }
     renderError(err instanceof Error ? err.message : 'Error inesperado al cargar los datos.');
   }
 }

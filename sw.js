@@ -1,4 +1,4 @@
-const CACHE_NAME = 'platedu-geo-v13';
+const CACHE_NAME = 'platedu-geo-v14';
 
 const CORE_ASSETS = [
   './',
@@ -16,6 +16,18 @@ const CORE_ASSETS = [
   './src/data/catalog.js',
   './src/data/venezuela.json',
   './src/data/venezuela.data.js',
+  './src/data/suramerica.json',
+  './src/data/suramerica.data.js',
+  './src/data/norte-centro-america.json',
+  './src/data/norte-centro-america.data.js',
+  './src/data/europa.json',
+  './src/data/europa.data.js',
+  './src/data/africa.json',
+  './src/data/africa.data.js',
+  './src/data/asia.json',
+  './src/data/asia.data.js',
+  './src/data/oceania.json',
+  './src/data/oceania.data.js',
   './src/assets/flags/venezuela/VEN_NATIONAL.webp',
   './src/assets/coats/venezuela/VEN_NATIONAL.webp',
   './src/assets/icons/platedu-icon.webp',

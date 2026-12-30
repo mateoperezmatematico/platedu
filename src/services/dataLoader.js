@@ -1,9 +1,21 @@
 import venezuelaFallbackData from '../data/venezuela.data.js';
+import suramericaFallbackData from '../data/suramerica.data.js';
+import norteCentroAmericaFallbackData from '../data/norte-centro-america.data.js';
+import europaFallbackData from '../data/europa.data.js';
+import africaFallbackData from '../data/africa.data.js';
+import asiaFallbackData from '../data/asia.data.js';
+import oceaniaFallbackData from '../data/oceania.data.js';
 
 const datasetCache = new Map();
 
 const STATIC_FALLBACK_DATASETS = {
   venezuela: venezuelaFallbackData,
+  suramerica: suramericaFallbackData,
+  'norte-centro-america': norteCentroAmericaFallbackData,
+  europa: europaFallbackData,
+  africa: africaFallbackData,
+  asia: asiaFallbackData,
+  oceania: oceaniaFallbackData,
 };
 
 /**
