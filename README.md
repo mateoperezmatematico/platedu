@@ -55,7 +55,7 @@ Funciona en **Windows, Android, iPhone, iPad y Mac** sin descargar `.exe` ni ins
 1. Asegúrate de tener **Python 3** instalado en tu PC.
 2. Haz doble clic en **`PlatEdu`** (o ejecuta `launcher/platedu_app.pyw` para ventana de app sin consola negra, o **`iniciar-servidor.bat`** para modo consola).
 3. Si descargaste el proyecto en una computadora nueva y quieres el acceso directo con ícono, ejecuta `launcher/crear-acceso-directo.ps1`.
-4. Abre http://127.0.0.1:4573/ o http://localhost:4573/ en tu navegador (o la dirección Wi-Fi mostrada para abrirla desde tu teléfono en la misma red).
+4. Abre http://127.0.0.1:4173/ o http://localhost:4173/ en tu navegador (o la dirección Wi-Fi mostrada para abrirla desde tu teléfono en la misma red).
 
 ### Opción 3: Para desarrolladores (Node.js + Vite)
 Si prefieres trabajar con el servidor de desarrollo de Vite:

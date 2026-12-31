@@ -21,7 +21,7 @@ SERVE_DIR = (
 )
 
 HOST = "0.0.0.0"
-PORT = int(os.environ.get("PLATEDU_PORT", "4573"))
+PORT = int(os.environ.get("PLATEDU_PORT", "4173"))
 
 COMPRESSIBLE_EXTS = {".html", ".css", ".js", ".mjs", ".json", ".webmanifest", ".svg", ".txt"}
 MIN_GZIP_BYTES = 512

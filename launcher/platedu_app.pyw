@@ -61,7 +61,7 @@ def open_app_window(url):
     webbrowser.open(url)
 
 
-def start_server(start_port=4573, max_tries=25):
+def start_server(start_port=4173, max_tries=25):
     handler = functools.partial(SilentPlateduHandler, directory=ROOT_DIR)
     last_error = None
     for port in range(start_port, start_port + max_tries):
@@ -282,7 +282,7 @@ def run_gui(httpd, port, no_browser=False):
 
 def main():
     no_browser = "--no-browser" in sys.argv
-    port = int(os.environ.get("PLATEDU_PORT", "4573"))
+    port = int(os.environ.get("PLATEDU_PORT", "4173"))
 
     if is_platedu_running(port):
         if not no_browser:
